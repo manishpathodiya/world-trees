@@ -26,6 +26,10 @@ jobs:
       - name: Generate Android and iOS folders
         run: flutter create . --project-name world_trees
 
+      - name: Add Internet and Camera Permissions
+        run: |
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+
       - name: Install dependencies
         run: flutter pub get
 

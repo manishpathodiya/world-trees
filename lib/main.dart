@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   runApp(const WorldTreesApp());
@@ -63,13 +65,13 @@ class _TreeHomeScreenState extends State<TreeHomeScreen> {
         });
       } else {
         setState(() {
-          _error = 'Data load nahi ho paya. Dobara try karein.';
+          _error = 'Failed to load data (Error ${response.statusCode}). Please try again.';
           _isLoading = false;
         });
       }
     } catch (e) {
       setState(() {
-        _error = 'Internet connection check karein.';
+        _error = 'Unable to connect. Please check your internet connection.';
         _isLoading = false;
       });
     }
@@ -82,6 +84,30 @@ class _TreeHomeScreenState extends State<TreeHomeScreen> {
         title: const Text('World Trees Encyclopedia'),
         backgroundColor: Colors.green.shade700,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.camera_alt),
+            tooltip: 'Scan Leaf',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LeafScannerScreen()),
+              );
+            },
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LeafScannerScreen()),
+          );
+        },
+        backgroundColor: Colors.green.shade700,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.document_scanner),
+        label: const Text('Scan Leaf'),
       ),
       body: Column(
         children: [
@@ -90,7 +116,7 @@ class _TreeHomeScreenState extends State<TreeHomeScreen> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Koi bhi tree search karein (e.g. Neem, Oak, Pine)...',
+                hintText: 'Search any tree (e.g. Neem, Oak, Pine)...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.send),
@@ -127,9 +153,14 @@ class _TreeHomeScreenState extends State<TreeHomeScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _error.isNotEmpty
-                    ? Center(child: Text(_error))
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Text(_error, textAlign: TextAlign.center),
+                        ),
+                      )
                     : _trees.isEmpty
-                        ? const Center(child: Text('Koi tree nahi mila.'))
+                        ? const Center(child: Text('No trees found.'))
                         : ListView.builder(
                             itemCount: _trees.length,
                             itemBuilder: (context, index) {
@@ -176,6 +207,200 @@ class _TreeHomeScreenState extends State<TreeHomeScreen> {
   }
 }
 
+class LeafScannerScreen extends StatefulWidget {
+  const LeafScannerScreen({super.key});
+
+  @override
+  State<LeafScannerScreen> createState() => _LeafScannerScreenState();
+}
+
+class _LeafScannerScreenState extends State<LeafScannerScreen> {
+  final ImagePicker _picker = ImagePicker();
+  final TextEditingController _apiKeyController = TextEditingController();
+  File? _selectedImage;
+  bool _isScanning = false;
+  String _statusMessage = 'Take a clear photo of a leaf to identify the tree.';
+  List<dynamic> _results = [];
+
+  Future<void> _pickAndIdentify(ImageSource source) async {
+    final apiKey = _apiKeyController.text.trim();
+    if (apiKey.isEmpty) {
+      setState(() {
+        _statusMessage = 'Please enter your free Pl@ntNet API key first (get it from my.plantnet.org).';
+      });
+      return;
+    }
+
+    final XFile? image = await _picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1024,
+    );
+    if (image == null) return;
+
+    setState(() {
+      _selectedImage = File(image.path);
+      _isScanning = true;
+      _statusMessage = 'Identifying leaf with Pl@ntNet AI...';
+      _results = [];
+    });
+
+    try {
+      final uri = Uri.parse(
+        'https://my-api.plantnet.org/v2/identify/all?api-key=${Uri.encodeComponent(apiKey)}',
+      );
+      final request = http.MultipartRequest('POST', uri)
+        ..fields['organs'] = 'leaf'
+        ..files.add(await http.MultipartFile.fromPath('images', image.path));
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final matches = data['results'] ?? [];
+        setState(() {
+          _results = matches.take(5).toList();
+          _isScanning = false;
+          _statusMessage = _results.isEmpty
+              ? 'No matching tree species found. Try a clearer leaf photo.'
+              : 'Top matches found:';
+        });
+      } else {
+        setState(() {
+          _isScanning = false;
+          _statusMessage = 'API Error (${response.statusCode}): Check your Pl@ntNet API key or try another photo.';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _isScanning = false;
+        _statusMessage = 'Connection failed. Please check your internet connection.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Leaf Scanner (Pl@ntNet)'),
+        backgroundColor: Colors.green.shade700,
+        foregroundColor: Colors.white,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _apiKeyController,
+              decoration: InputDecoration(
+                labelText: 'Pl@ntNet API Key',
+                hintText: 'Paste your free key from my.plantnet.org',
+                prefixIcon: const Icon(Icons.vpn_key),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isScanning ? null : () => _pickAndIdentify(ImageSource.camera),
+                    icon: const Icon(Icons.camera_alt),
+                    label: const Text('Camera'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isScanning ? null : () => _pickAndIdentify(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library),
+                    label: const Text('Gallery'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_selectedImage != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  _selectedImage!,
+                  height: 220,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            const SizedBox(height: 16),
+            if (_isScanning)
+              const Center(child: CircularProgressIndicator())
+            else
+              Text(
+                _statusMessage,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+              ),
+            const SizedBox(height: 12),
+            ..._results.map((item) {
+              final species = item['species'] ?? {};
+              final sciName = species['scientificNameWithoutAuthor'] ?? 'Unknown';
+              final commonNames = (species['commonNames'] as List?)?.join(', ') ?? '';
+              final family = species['family']?['scientificNameWithoutAuthor'] ?? 'N/A';
+              final genus = species['genus']?['scientificNameWithoutAuthor'] ?? 'N/A';
+              final score = ((item['score'] ?? 0) * 100).toStringAsFixed(1);
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Colors.green.shade100,
+                    child: Text(
+                      '$score%',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.green,
+                      ),
+                    ),
+                  ),
+                  title: Text(sciName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(commonNames.isNotEmpty ? commonNames : 'Family: $family'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TreeDetailScreen(
+                          treeData: {
+                            'canonicalName': sciName,
+                            'family': family,
+                            'genus': genus,
+                            'order': 'N/A',
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class TreeDetailScreen extends StatefulWidget {
   final Map<String, dynamic> treeData;
   const TreeDetailScreen({super.key, required this.treeData});
@@ -185,7 +410,7 @@ class TreeDetailScreen extends StatefulWidget {
 }
 
 class _TreeDetailScreenState extends State<TreeDetailScreen> {
-  String _description = 'Information load ho rahi hai...';
+  String _description = 'Loading information...';
   String? _imageUrl;
 
   @override
@@ -209,17 +434,17 @@ class _TreeDetailScreenState extends State<TreeDetailScreen> {
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         setState(() {
-          _description = data['extract'] ?? 'Is tree ki detailed summary available nahi hai.';
+          _description = data['extract'] ?? 'No detailed summary available for this tree.';
           _imageUrl = data['originalimage']?['source'] ?? data['thumbnail']?['source'];
         });
       } else {
         setState(() {
-          _description = 'Wikipedia par is species ki detailed info nahi mili.';
+          _description = 'Detailed information for this species was not found on Wikipedia.';
         });
       }
     } catch (e) {
       setState(() {
-        _description = 'Details load karne mein error aaya.';
+        _description = 'Error loading details. Please check your internet connection.';
       });
     }
   }
@@ -299,4 +524,3 @@ class _TreeDetailScreenState extends State<TreeDetailScreen> {
     );
   }
 }
-// end_of_file_padding_12345

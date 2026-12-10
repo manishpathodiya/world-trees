@@ -22,12 +22,290 @@ jobs:
         with:
           channel: 'stable'
 
+      - name: Download Offline Plant TFLite Model & Labels
+        run: |
+          mkdir -p assets/models
+          pip install -q kagglehub
+          python3 - << 'PY'
+          import csv, os, shutil, urllib.request, zipfile
+          import kagglehub
+
+          model_dest = 'assets/models/plants_v1.tflite'
+          labels_dest = 'assets/models/plants_labels.txt'
+
+          model_dir = kagglehub.model_download('google/aiy/tfLite/vision-classifier-plants-v1')
+          print('Downloaded model dir:', model_dir)
+
+          found_tflite = None
+          found_label_file = None
+          for root, _, files in os.walk(model_dir):
+              for fn in files:
+                  full = os.path.join(root, fn)
+                  if fn.endswith('.tflite') and not found_tflite:
+                      found_tflite = full
+                  elif (fn.endswith('.csv') or fn.endswith('.txt')) and not found_label_file:
+                      found_label_file = full
+
+          assert found_tflite, f'No .tflite found in {model_dir}'
+          shutil.copyfile(found_tflite, model_dest)
+          print('Model saved:', os.path.getsize(model_dest), 'bytes')
+
+          label_text = None
+          if found_label_file:
+              label_text = open(found_label_file, 'r', encoding='utf-8', errors='replace').read()
+              print('Read labels from downloaded file:', found_label_file)
+
+          if not label_text:
+              try:
+                  with zipfile.ZipFile(model_dest, 'r') as zf:
+                      for name in zf.namelist():
+                          if name.endswith('.csv') or name.endswith('.txt'):
+                              label_text = zf.read(name).decode('utf-8', errors='replace')
+                              print('Extracted labels from tflite metadata:', name)
+                              break
+              except Exception as e:
+                  print('Embedded metadata read note:', e)
+
+          if not label_text:
+              req = urllib.request.Request(
+                  'https://www.gstatic.com/aihub/tfhub/labelmaps/aiy_plants_V1_labelmap.csv',
+                  headers={'User-Agent': 'Mozilla/5.0'},
+              )
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  label_text = r.read().decode('utf-8', errors='replace')
+              print('Fetched labels from gstatic')
+
+          assert label_text, 'Could not obtain labelmap'
+          lines = [ln.strip() for ln in label_text.splitlines() if ln.strip()]
+          label_rows = {}
+          if ',' in lines[0] and ('id' in lines[0].lower() or lines[0].split(',')[0].isdigit()):
+              for row in csv.reader(lines):
+                  if len(row) >= 2 and row[0].strip().isdigit():
+                      label_rows[int(row[0].strip())] = row[1].strip()
+              max_id = max(label_rows.keys())
+              ordered = [label_rows.get(i, '') for i in range(max_id + 1)]
+          else:
+              ordered = lines
+
+          with open(labels_dest, 'w', encoding='utf-8') as f:
+              f.write('\n'.join(ordered) + '\n')
+          print('Labels saved:', len(ordered))
+          PY
+
+      - name: Build Mega Offline World Trees Encyclopedia Database
+        run: |
+          mkdir -p assets/data
+          python3 - << 'PY'
+          import concurrent.futures, gzip, json, os, urllib.parse, urllib.request
+
+          HEADERS = {'User-Agent': 'WorldTreesBuilder/2.1 (https://github.com/manishpathodiya/world-trees)'}
+          BACKBONE = 'd7dddbf4-2cf0-4f39-9b2a-bb099caae36c'
+
+          def get_json(url, timeout=25):
+              req = urllib.request.Request(url, headers=HEADERS)
+              with urllib.request.urlopen(req, timeout=timeout) as r:
+                  return json.loads(r.read().decode('utf-8', errors='replace'))
+
+          wiki_categories = [
+              'Category:Trees', 'Category:Trees_of_India', 'Category:Trees_of_Asia',
+              'Category:Trees_of_North_America', 'Category:Trees_of_Europe',
+              'Category:Trees_of_Africa', 'Category:Trees_of_Australia',
+              'Category:Trees_of_South_America', 'Category:Fruit_trees',
+              'Category:Timber_trees', 'Category:Medicinal_trees',
+              'Category:Ornamental_trees', 'Category:Evergreen_trees',
+              'Category:Deciduous_trees', 'Category:Tropical_trees',
+              'Category:Conifers', 'Category:Oaks', 'Category:Pines',
+              'Category:Maples', 'Category:Ficus', 'Category:Eucalyptus',
+              'Category:Acacia', 'Category:Arecaceae', 'Category:Pinaceae',
+              'Category:Fagaceae', 'Category:Moraceae', 'Category:Myrtaceae',
+              'Category:Meliaceae', 'Category:Dipterocarpaceae', 'Category:Salicaceae',
+              'Category:Betulaceae', 'Category:Cupressaceae', 'Category:Lauraceae',
+              'Category:Anacardiaceae', 'Category:Sapindaceae',
+          ]
+
+          wiki_titles = []
+          seen_titles = set()
+
+          for cat in wiki_categories:
+              try:
+                  url = (
+                      'https://en.wikipedia.org/w/api.php?action=query&format=json'
+                      '&list=categorymembers&cmnamespace=0&cmlimit=500&cmtitle='
+                      + urllib.parse.quote(cat)
+                  )
+                  data = get_json(url)
+                  for m in data.get('query', {}).get('categorymembers', []):
+                      title = m.get('title', '').strip()
+                      low = title.lower()
+                      if not title or low in seen_titles:
+                          continue
+                      if low.startswith('list of ') or low.startswith('index of ') or low.startswith('outline of '):
+                          continue
+                      seen_titles.add(low)
+                      wiki_titles.append(title)
+              except Exception as e:
+                  print('Cat skip:', cat, e)
+
+          print('Collected Wikipedia tree titles:', len(wiki_titles))
+          wiki_titles = wiki_titles[:3200]
+
+          records_by_key = {}
+
+          def fetch_wiki_batch(batch):
+              out = []
+              try:
+                  url = (
+                      'https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1'
+                      '&prop=extracts|description&exintro=1&explaintext=1&exchars=750&exlimit=20&titles='
+                      + urllib.parse.quote('|'.join(batch))
+                  )
+                  data = get_json(url, timeout=30)
+                  pages = data.get('query', {}).get('pages', {})
+                  for p in pages.values():
+                      if not isinstance(p, dict) or 'missing' in p:
+                          continue
+                      title = (p.get('title') or '').strip()
+                      extract = (p.get('extract') or '').strip()
+                      desc = (p.get('description') or '').strip()
+                      if not title or len(extract) < 40:
+                          continue
+                      out.append({
+                          't': title,
+                          's': title,
+                          'd': extract,
+                          'r': desc[:120] if desc else '',
+                      })
+              except Exception:
+                  pass
+              return out
+
+          batches = [wiki_titles[i:i + 20] for i in range(0, len(wiki_titles), 20)]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+              for res in ex.map(fetch_wiki_batch, batches):
+                  for rec in res:
+                      k = rec['t'].lower()
+                      if k not in records_by_key:
+                          records_by_key[k] = rec
+
+          print('Wikipedia detailed tree articles fetched:', len(records_by_key))
+
+          tree_families = [
+              'Fagaceae', 'Pinaceae', 'Moraceae', 'Myrtaceae', 'Arecaceae',
+              'Cupressaceae', 'Meliaceae', 'Sapindaceae', 'Betulaceae',
+              'Salicaceae', 'Lauraceae', 'Dipterocarpaceae', 'Anacardiaceae',
+              'Malvaceae', 'Combretaceae', 'Juglandaceae', 'Magnoliaceae',
+              'Oleaceae', 'Ulmaceae', 'Ebenaceae', 'Sapotaceae', 'Bignoniaceae',
+              'Fabaceae', 'Rosaceae', 'Rutaceae', 'Burseraceae', 'Clusiaceae',
+              'Podocarpaceae', 'Araucariaceae', 'Taxaceae', 'Platanaceae',
+              'Altingiaceae', 'Casuarinaceae', 'Santalaceae', 'Moringaceae',
+          ]
+
+          def fetch_gbif_family(fam):
+              out = []
+              for offset in (0, 500):
+                  try:
+                      url = (
+                          'https://api.gbif.org/v1/species/search'
+                          f'?q={urllib.parse.quote(fam)}&higherTaxonKey=6'
+                          f'&datasetKey={BACKBONE}&rank=SPECIES&status=ACCEPTED'
+                          f'&limit=500&offset={offset}'
+                      )
+                      data = get_json(url, timeout=30)
+                      rows = data.get('results', [])
+                      if not rows:
+                          break
+                      for item in rows:
+                          if item.get('kingdom') != 'Plantae':
+                              continue
+                          sci = (item.get('canonicalName') or '').strip()
+                          if not sci or ' ' not in sci:
+                              continue
+                          item_fam = (item.get('family') or '').strip()
+                          if item_fam and item_fam.lower() != fam.lower():
+                              continue
+                          common = ''
+                          for v in item.get('vernacularNames') or []:
+                              if isinstance(v, dict) and v.get('language') in ('eng', 'en') and v.get('vernacularName'):
+                                  common = str(v['vernacularName']).strip()
+                                  break
+                          out.append({
+                              't': common if common else sci,
+                              's': sci,
+                              'f': item_fam or fam,
+                              'g': (item.get('genus') or '').strip(),
+                              'o': (item.get('order') or '').strip(),
+                          })
+                      if len(rows) < 500:
+                          break
+                  except Exception:
+                      break
+              return out
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+              for rows in ex.map(fetch_gbif_family, tree_families):
+                  for rec in rows:
+                      k = rec['s'].lower()
+                      if k in records_by_key:
+                          existing = records_by_key[k]
+                          if rec.get('f'): existing['f'] = rec['f']
+                          if rec.get('g'): existing['g'] = rec['g']
+                          if rec.get('o'): existing['o'] = rec['o']
+                      else:
+                          records_by_key[k] = rec
+
+          all_records = list(records_by_key.values())
+          all_records.sort(key=lambda x: (0 if x.get('d') else 1, x.get('t', '').lower()))
+
+          dest = 'assets/data/offline_trees.json.gz'
+          raw_json = json.dumps(all_records, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+          with gzip.open(dest, 'wb', compresslevel=9) as f:
+              f.write(raw_json)
+
+          print(f'Total offline trees bundled: {len(all_records)} | Gzipped size: {os.path.getsize(dest)} bytes')
+          assert len(all_records) > 1000, 'Offline database too small'
+          PY
+
       - name: Generate Android and iOS folders
         run: flutter create . --project-name world_trees
 
-      - name: Add Internet and Camera Permissions
+      - name: Configure Android minSdk 26, noCompress assets, and Permissions
         run: |
-          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          python3 - << 'PY'
+          import os, re
+
+          kts = 'android/app/build.gradle.kts'
+          groovy = 'android/app/build.gradle'
+
+          if os.path.exists(kts):
+              s = open(kts, 'r', encoding='utf-8').read()
+              s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 26', s)
+              if 'noCompress' not in s:
+                  s = s.replace('android {', 'android {\n    androidResources {\n        noCompress += listOf("tflite", "lite", "gz")\n    }\n', 1)
+              open(kts, 'w', encoding='utf-8').write(s)
+              print('Updated build.gradle.kts')
+          elif os.path.exists(groovy):
+              s = open(groovy, 'r', encoding='utf-8').read()
+              s = re.sub(r'minSdkVersion\s+[^\n]+', 'minSdkVersion 26', s)
+              s = re.sub(r'minSdk\s*=?\s*[^\n]+', 'minSdk = 26', s)
+              if 'noCompress' not in s:
+                  s = s.replace('android {', "android {\n    aaptOptions {\n        noCompress 'tflite', 'lite', 'gz'\n    }\n", 1)
+              open(groovy, 'w', encoding='utf-8').write(s)
+              print('Updated build.gradle')
+
+          manifest = 'android/app/src/main/AndroidManifest.xml'
+          m = open(manifest, 'r', encoding='utf-8').read()
+          perms = ''
+          if 'android.permission.INTERNET' not in m:
+              perms += '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+          if 'android.permission.CAMERA' not in m:
+              perms += '    <uses-permission android:name="android.permission.CAMERA"/>\n'
+          if 'android.hardware.camera' not in m:
+              perms += '    <uses-feature android:name="android.hardware.camera" android:required="false"/>\n'
+          if perms:
+              m = m.replace('<application', perms + '    <application', 1)
+              open(manifest, 'w', encoding='utf-8').write(m)
+              print('Updated AndroidManifest.xml')
+          PY
 
       - name: Install dependencies
         run: flutter pub get

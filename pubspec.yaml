@@ -1,7 +1,7 @@
 name: world_trees
 description: World Trees Encyclopedia App
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
+  http_parser: ^4.0.2
   image_picker: ^1.1.2
 
 flutter:

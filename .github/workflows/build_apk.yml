@@ -22,38 +22,45 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Download Offline Plant TFLite Model & Labels
+      - name: Download Offline AIY Plants TFLite Model & Labels
         run: |
           mkdir -p assets/models
           pip install -q kagglehub
           python3 - << 'PY'
-          import csv, os, shutil, urllib.request, zipfile
+          import csv, glob, os, shutil, urllib.request, zipfile
           import kagglehub
 
           model_dest = 'assets/models/plants_v1.tflite'
           labels_dest = 'assets/models/plants_labels.txt'
 
+          # 1. Download Google AIY Plants V1 TFLite model via kagglehub
           model_dir = kagglehub.model_download('google/aiy/tfLite/vision-classifier-plants-v1')
           print('Downloaded model dir:', model_dir)
-
-          found_tflite = None
-          found_label_file = None
-          for root, _, files in os.walk(model_dir):
-              for fn in files:
-                  full = os.path.join(root, fn)
-                  if fn.endswith('.tflite') and not found_tflite:
-                      found_tflite = full
-                  elif (fn.endswith('.csv') or fn.endswith('.txt')) and not found_label_file:
-                      found_label_file = full
-
-          assert found_tflite, f'No .tflite found in {model_dir}'
-          shutil.copyfile(found_tflite, model_dest)
+          tflites = glob.glob(os.path.join(model_dir, '**', '*.tflite'), recursive=True)
+          assert tflites, f'No .tflite found in {model_dir}'
+          shutil.copyfile(tflites[0], model_dest)
           print('Model saved:', os.path.getsize(model_dest), 'bytes')
 
+          # 2. Obtain labelmap (local dir -> gstatic -> embedded tflite zip metadata)
           label_text = None
-          if found_label_file:
-              label_text = open(found_label_file, 'r', encoding='utf-8', errors='replace').read()
-              print('Read labels from downloaded file:', found_label_file)
+          for ext in ('*.csv', '*.txt'):
+              found = glob.glob(os.path.join(model_dir, '**', ext), recursive=True)
+              if found:
+                  label_text = open(found[0], 'r', encoding='utf-8', errors='replace').read()
+                  print('Read labels from model dir:', found[0])
+                  break
+
+          if not label_text:
+              try:
+                  req = urllib.request.Request(
+                      'https://www.gstatic.com/aihub/tfhub/labelmaps/aiy_plants_V1_labelmap.csv',
+                      headers={'User-Agent': 'Mozilla/5.0'}
+                  )
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      label_text = r.read().decode('utf-8', errors='replace')
+                  print('Downloaded labelmap from gstatic')
+              except Exception as e:
+                  print('gstatic labelmap failed:', e)
 
           if not label_text:
               try:
@@ -61,19 +68,10 @@ jobs:
                       for name in zf.namelist():
                           if name.endswith('.csv') or name.endswith('.txt'):
                               label_text = zf.read(name).decode('utf-8', errors='replace')
-                              print('Extracted labels from tflite metadata:', name)
+                              print('Extracted labelmap from tflite zip:', name)
                               break
               except Exception as e:
-                  print('Embedded metadata read note:', e)
-
-          if not label_text:
-              req = urllib.request.Request(
-                  'https://www.gstatic.com/aihub/tfhub/labelmaps/aiy_plants_V1_labelmap.csv',
-                  headers={'User-Agent': 'Mozilla/5.0'},
-              )
-              with urllib.request.urlopen(req, timeout=60) as r:
-                  label_text = r.read().decode('utf-8', errors='replace')
-              print('Fetched labels from gstatic')
+                  print('tflite zip metadata read failed:', e)
 
           assert label_text, 'Could not obtain labelmap'
           lines = [ln.strip() for ln in label_text.splitlines() if ln.strip()]
@@ -90,6 +88,7 @@ jobs:
           with open(labels_dest, 'w', encoding='utf-8') as f:
               f.write('\n'.join(ordered) + '\n')
           print('Labels saved:', len(ordered))
+          assert len(ordered) > 1000, 'Labelmap too small'
           PY
 
       - name: Build Mega Offline World Trees Encyclopedia Database
@@ -309,6 +308,32 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Fix Kotlin JVM target compatibility for Android plugins
+        run: |
+          python3 - << 'PY'
+          import glob, os
+
+          gp = 'android/gradle.properties'
+          if os.path.exists(gp):
+              txt = open(gp, 'r', encoding='utf-8').read()
+              if 'kotlin.jvm.target.validation.mode' not in txt:
+                  with open(gp, 'a', encoding='utf-8') as f:
+                      f.write('\nkotlin.jvm.target.validation.mode=IGNORE\n')
+                  print('Updated android/gradle.properties')
+
+          pub_cache = os.environ.get('PUB_CACHE', os.path.expanduser('~/.pub-cache'))
+          for path in glob.glob(os.path.join(pub_cache, 'hosted', 'pub.dev', 'tflite_flutter-*', 'android', 'build.gradle*')):
+              txt = open(path, 'r', encoding='utf-8').read()
+              if 'jvmTarget' not in txt:
+                  if path.endswith('.kts'):
+                      snippet = '\ntasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\n    compilerOptions {\n        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)\n    }\n}\n'
+                  else:
+                      snippet = '\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    compilerOptions {\n        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)\n    }\n}\n'
+                  with open(path, 'a', encoding='utf-8') as f:
+                      f.write(snippet)
+                  print('Aligned Kotlin JVM 11 in:', path)
+          PY
 
       - name: Build APK
         run: flutter build apk --release

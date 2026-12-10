@@ -2,17 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 
 const Map<String, String> _wikiHeaders = {
   'User-Agent':
-      'WorldTreesApp/1.1 (https://github.com/manishpathodiya/world-trees)',
+      'WorldTreesApp/1.2 (https://github.com/manishpathodiya/world-trees)',
   'Accept': 'application/json',
 };
 
 const String _gbifBackboneKey = 'd7dddbf4-2cf0-4f39-9b2a-bb099caae36c';
 const Duration _apiTimeout = Duration(seconds: 15);
+const String _scannerWorkerUrl = 'https://world-trees-scanner.kmanish86867.workers.dev';
 
 int _asInt(dynamic value, [int fallback = 9999]) {
   if (value is int) return value;
@@ -1197,13 +1197,11 @@ class LeafScannerScreen extends StatefulWidget {
 
 class _LeafScannerScreenState extends State<LeafScannerScreen> {
   final ImagePicker _picker = ImagePicker();
-  final TextEditingController _apiKeyController = TextEditingController();
   File? _selectedImage;
   bool _isScanning = false;
   String _selectedOrgan = 'auto';
   String _statusMessage =
-      'Take a clear photo of a leaf, flower, fruit, or bark to identify the tree.';
-  int? _remainingQuota;
+      'Take a clear photo of any tree, leaf, flower, fruit, or bark to identify it.';
   List<dynamic> _results = [];
 
   static const List<Map<String, String>> _organOptions = [
@@ -1212,90 +1210,62 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
     {'id': 'flower', 'label': 'Flower'},
     {'id': 'fruit', 'label': 'Fruit'},
     {'id': 'bark', 'label': 'Bark'},
+    {'id': 'whole tree', 'label': 'Whole Tree'},
   ];
 
-  @override
-  void dispose() {
-    _apiKeyController.dispose();
-    super.dispose();
-  }
-
   Future<void> _pickAndIdentify(ImageSource source) async {
-    final apiKey = _apiKeyController.text.trim();
-    if (apiKey.isEmpty) {
-      setState(() {
-        _statusMessage =
-            'Please paste your free Pl@ntNet API key first (from my.plantnet.org).';
-      });
-      return;
-    }
-
     final XFile? image = await _picker.pickImage(
       source: source,
-      imageQuality: 90,
-      maxWidth: 1280,
+      imageQuality: 85,
+      maxWidth: 1024,
     );
     if (image == null) return;
 
     setState(() {
       _selectedImage = File(image.path);
       _isScanning = true;
-      _statusMessage = 'Identifying plant with Pl@ntNet AI...';
+      _statusMessage = 'Analyzing tree with AI...';
       _results = [];
     });
 
     try {
-      final uri = Uri.parse(
-        'https://my-api.plantnet.org/v2/identify/all'
-        '?include-related-images=true&nb-results=5'
-        '&api-key=${Uri.encodeComponent(apiKey)}',
-      );
+      final bytes = await File(image.path).readAsBytes();
       final isPng = image.path.toLowerCase().endsWith('.png');
-      final request = http.MultipartRequest('POST', uri)
-        ..fields['organs'] = _selectedOrgan
-        ..files.add(
-          await http.MultipartFile.fromPath(
-            'images',
-            image.path,
-            filename: isPng ? 'plant.png' : 'plant.jpg',
-            contentType: MediaType('image', isPng ? 'png' : 'jpeg'),
-          ),
-        );
 
-      final streamedResponse = await request.send().timeout(_apiTimeout);
-      final response = await http.Response.fromStream(streamedResponse);
+      final response = await http
+          .post(
+            Uri.parse(_scannerWorkerUrl),
+            headers: const {'Content-Type': 'application/json'},
+            body: json.encode({
+              'imageBase64': base64Encode(bytes),
+              'mimeType': isPng ? 'image/png' : 'image/jpeg',
+              'organ': _selectedOrgan,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
 
       if (!mounted) return;
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
+        final isPlant = data['isPlant'] != false;
         final matches = (data['results'] as List?) ?? [];
+
         setState(() {
           _results = matches;
-          _remainingQuota = data['remainingIdentificationRequests'] is int
-              ? data['remainingIdentificationRequests'] as int
-              : null;
           _isScanning = false;
-          _statusMessage = _results.isEmpty
-              ? 'No matching species found. Try a clearer photo.'
-              : 'Top matches found (tap any result for full details):';
-        });
-      } else if (response.statusCode == 404) {
-        setState(() {
-          _isScanning = false;
-          _statusMessage =
-              'No plant species detected in this photo. Please photograph a clear leaf, flower, fruit, or bark.';
-        });
-      } else if (response.statusCode == 401 || response.statusCode == 403) {
-        setState(() {
-          _isScanning = false;
-          _statusMessage =
-              'Invalid Pl@ntNet API key. Please check your key at my.plantnet.org.';
+          if (!isPlant || matches.isEmpty) {
+            _statusMessage =
+                'No tree or plant detected. Please take a clearer photo of a leaf, bark, flower, or tree.';
+          } else {
+            _statusMessage =
+                'Top matches found (tap any result for full encyclopedia details):';
+          }
         });
       } else {
         setState(() {
           _isScanning = false;
           _statusMessage =
-              'Pl@ntNet API Error (HTTP ${response.statusCode}). Please try again.';
+              'Scanner service error (HTTP ${response.statusCode}). Please try again.';
         });
       }
     } catch (_) {
@@ -1303,7 +1273,7 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
       setState(() {
         _isScanning = false;
         _statusMessage =
-            'Connection failed. Please check your internet connection.';
+            'Connection failed. Please check your internet connection and try again.';
       });
     }
   }
@@ -1312,7 +1282,7 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Plant & Leaf Scanner'),
+        title: const Text('AI Tree & Leaf Scanner'),
         backgroundColor: const Color(0xFF1B5E20),
         foregroundColor: Colors.white,
       ),
@@ -1321,22 +1291,8 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _apiKeyController,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                labelText: 'Pl@ntNet API Key',
-                hintText: 'Paste your free key from my.plantnet.org',
-                prefixIcon: const Icon(Icons.vpn_key),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             const Text(
-              'Plant Part',
+              'What are you scanning?',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
@@ -1385,14 +1341,6 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
                 ),
               ],
             ),
-            if (_remainingQuota != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  'Remaining free scans today: $_remainingQuota',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                ),
-              ),
             const SizedBox(height: 16),
             if (_selectedImage != null)
               ClipRRect(
@@ -1415,33 +1363,16 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
             const SizedBox(height: 12),
             ..._results.map((item) {
               if (item is! Map) return const SizedBox.shrink();
-              final species =
-                  item['species'] is Map ? item['species'] as Map : {};
+              final commonName = item['commonName']?.toString().trim() ?? '';
               final sciName =
-                  species['scientificNameWithoutAuthor']?.toString() ??
-                      'Unknown';
-              final commonList = (species['commonNames'] as List?) ?? [];
-              final commonName =
-                  commonList.isNotEmpty ? commonList.first.toString() : sciName;
-              final allCommonNames = commonList.join(', ');
-              final family =
-                  species['family']?['scientificNameWithoutAuthor']?.toString();
-              final genus =
-                  species['genus']?['scientificNameWithoutAuthor']?.toString();
-              final scoreVal =
-                  item['score'] is num ? (item['score'] as num).toDouble() : 0.0;
-              final score = (scoreVal * 100).toStringAsFixed(1);
-
-              String? matchThumb;
-              final images = item['images'];
-              if (images is List && images.isNotEmpty && images.first is Map) {
-                final firstImg = images.first as Map;
-                final imgUrl = firstImg['url'];
-                if (imgUrl is Map) {
-                  matchThumb =
-                      imgUrl['m']?.toString() ?? imgUrl['s']?.toString();
-                }
-              }
+                  item['scientificName']?.toString().trim() ?? 'Unknown';
+              final displayTitle =
+                  commonName.isNotEmpty ? commonName : sciName;
+              final family = item['family']?.toString();
+              final genus = item['genus']?.toString();
+              final order = item['order']?.toString();
+              final shortInfo = item['shortInfo']?.toString() ?? '';
+              final confidence = _asInt(item['confidence'], 0);
 
               return Card(
                 color: Colors.white,
@@ -1450,51 +1381,50 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: ListTile(
-                  contentPadding: const EdgeInsets.all(10),
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: matchThumb != null
-                        ? Image.network(
-                            matchThumb,
-                            width: 56,
-                            height: 56,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _scoreBadge(score),
-                          )
-                        : _scoreBadge(score),
-                  ),
-                  title: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          commonName,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                  contentPadding: const EdgeInsets.all(12),
+                  leading: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$confidence%',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1B5E20),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '$score%',
-                          style: const TextStyle(
+                    ),
+                  ),
+                  title: Text(
+                    displayTitle,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (sciName != displayTitle)
+                        Text(
+                          sciName,
+                          style: TextStyle(
+                            fontStyle: FontStyle.italic,
                             fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1B5E20),
+                            color: Colors.green.shade800,
                           ),
                         ),
-                      ),
+                      if (shortInfo.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            shortInfo,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                     ],
-                  ),
-                  subtitle: Text(
-                    allCommonNames.isNotEmpty
-                        ? '$sciName • $allCommonNames'
-                        : sciName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () {
@@ -1503,12 +1433,12 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
                       MaterialPageRoute(
                         builder: (_) => TreeDetailScreen(
                           tree: TreeItem(
-                            title: commonName,
+                            title: displayTitle,
                             scientificName: sciName,
-                            subtitle: allCommonNames,
-                            imageUrl: matchThumb,
+                            subtitle: shortInfo,
                             family: family,
                             genus: genus,
+                            order: order,
                           ),
                         ),
                       ),
@@ -1518,23 +1448,6 @@ class _LeafScannerScreenState extends State<LeafScannerScreen> {
               );
             }),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _scoreBadge(String score) {
-    return Container(
-      width: 56,
-      height: 56,
-      color: Colors.green.shade50,
-      alignment: Alignment.center,
-      child: Text(
-        '$score%',
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF1B5E20),
         ),
       ),
     );

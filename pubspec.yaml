@@ -21,4 +21,4 @@ flutter:
   assets:
     - assets/models/
     - assets/data/
-- assets/images/trees/
+    - assets/images/trees/

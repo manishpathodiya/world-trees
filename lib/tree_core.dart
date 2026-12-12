@@ -9,8 +9,11 @@ import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
+const String kAppName = 'Botana';
+const String kAppVersion = '3.0.0';
+
 const Map<String, String> kWikiHeaders = {
-  'User-Agent': 'WorldTreesApp/2.2 (Mobile Tree Encyclopedia)',
+  'User-Agent': 'BotanaApp/3.0 (Offline Botanical, Fruit & Veg Encyclopedia)',
   'Accept': 'application/json',
 };
 
@@ -66,6 +69,34 @@ const List<AppLanguage> kSupportedLanguages = [
   AppLanguage(code: 'ur', nativeName: 'اردو', englishName: 'Urdu', isRtl: true),
 ];
 
+class AppSettings {
+  static final ValueNotifier<ThemeMode> themeNotifier =
+      ValueNotifier<ThemeMode>(ThemeMode.system);
+  static const String _themePrefKey = 'botana_theme_mode_v1';
+
+  static Future<void> loadTheme() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_themePrefKey);
+      if (saved == 'dark') {
+        themeNotifier.value = ThemeMode.dark;
+      } else if (saved == 'light') {
+        themeNotifier.value = ThemeMode.light;
+      } else {
+        themeNotifier.value = ThemeMode.system;
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> setDarkMode(bool isDark) async {
+    themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themePrefKey, isDark ? 'dark' : 'light');
+    } catch (_) {}
+  }
+}
+
 class AppStrings {
   static final ValueNotifier<String> langNotifier = ValueNotifier<String>('en');
   static const String _prefKey = 'selected_app_language_v1';
@@ -102,424 +133,304 @@ class AppStrings {
 
   static const Map<String, Map<String, String>> _translations = {
     'en': {
-      'app_title': 'World Trees',
-      'explore': 'Explore Trees',
-      'saved': 'Saved Offline',
-      'live_scan': 'Live Scan',
-      'choose_language': 'Choose Language',
-      'search_offline_hint': 'Search offline trees (name, family, genus)...',
-      'search_wiki_hint': 'Search world encyclopedia (online)...',
-      'search_gbif_hint': 'Search global scientific species (GBIF)...',
+      'app_title': 'Botana',
+      'explore': 'Explore',
+      'history': 'History',
+      'saved': 'Saved',
+      'live_scan': 'Scan',
+      'settings': 'Settings',
+      'choose_language': 'Language',
+      'dark_mode': 'Dark Mode',
+      'clear_cache': 'Clear Offline Cache',
+      'clear_history': 'Clear Scan History',
+      'cache_cleared': 'Offline article cache cleared',
+      'history_cleared': 'Scan history cleared',
+      'app_version': 'App Version',
+      'search_offline_hint': 'Search trees, fruits, vegetables, benefits...',
+      'search_wiki_hint': 'Search online encyclopedia...',
+      'search_gbif_hint': 'Search scientific species (GBIF)...',
       'mode_offline': 'Offline DB',
       'mode_wiki': 'Online Wiki',
-      'mode_gbif': 'Scientific (GBIF)',
-      'offline_ready_prefix': 'Offline Trees Ready',
-      'loading_offline_db': 'Loading offline tree encyclopedia...',
-      'no_results': 'No matching trees found. Try another name or use Live Scan.',
-      'saved_empty': 'No saved trees yet.\nOpen any tree and tap Bookmark to save it offline.',
+      'mode_gbif': 'Scientific',
+      'cat_all': 'All',
+      'cat_tree': 'Trees',
+      'cat_fruit': 'Fruits',
+      'cat_vegetable': 'Vegetables',
+      'cat_medicinal': 'Medicinal',
+      'offline_ready_prefix': 'Offline Items Ready',
+      'loading_offline_db': 'Loading offline encyclopedia...',
+      'no_results': 'No matching entries found. Try another name or use Scan.',
+      'saved_empty': 'No saved items yet.\nOpen any tree, fruit, or vegetable and tap Bookmark.',
+      'history_empty': 'No scan history yet.\nScan any leaf, tree, fruit, or vegetable to log it here.',
       'saved_toast': 'Saved for offline reading',
-      'removed_toast': 'Removed from Saved Offline',
-      'quick_facts': 'Quick Tree Facts (Offline)',
+      'removed_toast': 'Removed from Saved',
+      'quick_facts': 'Quick Facts (Offline)',
+      'nutrition_title': 'Key Nutrients',
+      'benefits_title': 'Benefits (Fayde)',
+      'side_effects_title': 'Side Effects & Precautions (Nuksan)',
       'taxonomy': 'Botanical Classification',
-      'about_tree': 'About this Tree',
+      'about_tree': 'Full Information',
       'kingdom': 'Kingdom',
       'order': 'Order',
       'family': 'Family',
       'genus': 'Genus',
-      'region': 'Region',
-      'height': 'Height',
+      'region': 'Origin',
+      'height': 'Plant Size',
       'lifespan': 'Lifespan',
       'uses': 'Uses',
-      'native_prefix': 'Native',
+      'native_prefix': 'Origin',
       'live_offline_badge': 'LIVE OFFLINE SCAN',
+      'doctor_badge': 'PLANT DOCTOR MODE',
       'paused_badge': 'PAUSED — TAP PLAY',
-      'ai_deep_scan': 'AI Deep Scan (Global)',
+      'tab_identify': 'Identify',
+      'tab_doctor': 'Plant Doctor',
+      'ai_deep_scan': 'AI Deep Scan',
+      'check_disease': 'Check Plant Health',
       'gallery': 'Gallery',
-      'scanner_starting': 'Starting live camera & offline AI model...',
-      'scanner_ready': 'Point camera at any leaf, bark, flower, or tree — scanning live offline',
-      'scanner_live_found': 'Live Offline AI — tap any match for full details',
-      'scanner_boosting': 'Scanning with Gemini Global AI...',
-      'scanner_gemini_done': 'Gemini Global AI result — tap for full details',
-      'scanner_offline_fallback': 'Offline mode — showing Offline AI result',
-      'offline_notice': 'Offline mode active: showing local tree encyclopedia.',
-    },
-    'zh': {
-      'app_title': '世界树木百科',
-      'explore': '探索树木',
-      'saved': '离线收藏',
-      'live_scan': '实时扫描',
-      'choose_language': '选择语言',
-      'search_offline_hint': '搜索离线树木（名称、科、属）...',
-      'search_wiki_hint': '搜索在线树木百科...',
-      'search_gbif_hint': '搜索全球植物学名 (GBIF)...',
-      'mode_offline': '离线库',
-      'mode_wiki': '在线百科',
-      'mode_gbif': '学名 (GBIF)',
-      'offline_ready_prefix': '已加载离线树木',
-      'loading_offline_db': '正在加载离线树木数据库...',
-      'no_results': '未找到匹配的树木，请尝试其他名称或使用实时扫描。',
-      'saved_empty': '暂无离线收藏。\n打开任意树木页面并点击书签即可离线保存。',
-      'saved_toast': '已保存到离线收藏',
-      'removed_toast': '已从离线收藏移除',
-      'quick_facts': '树木速览（离线）',
-      'taxonomy': '植物分类',
-      'about_tree': '关于此树',
-      'kingdom': '界',
-      'order': '目',
-      'family': '科',
-      'genus': '属',
-      'region': '分布区',
-      'height': '树高',
-      'lifespan': '寿命',
-      'uses': '用途',
-      'native_prefix': '产地',
-      'live_offline_badge': '实时离线识别',
-      'paused_badge': '已暂停 — 点击继续',
-      'ai_deep_scan': 'AI深度识别 (全球)',
-      'gallery': '相册',
-      'scanner_starting': '正在启动相机与离线AI模型...',
-      'scanner_ready': '将相机对准树叶、树皮或花朵，自动离线实时识别',
-      'scanner_live_found': '离线AI实时识别 — 点击查看详情',
-      'scanner_boosting': '正在使用 Gemini AI 全球识别...',
-      'scanner_gemini_done': 'Gemini AI 识别结果 — 点击查看详情',
-      'scanner_offline_fallback': '当前离线 — 显示离线AI识别结果',
-      'offline_notice': '离线模式：正在显示本地离线树木百科。',
+      'scanner_starting': 'Starting camera & offline AI...',
+      'scanner_ready': 'Point camera at any leaf, tree, fruit, or vegetable',
+      'doctor_ready': 'Point camera at a leaf or plant & tap Check Plant Health',
+      'scanner_live_found': 'Live Offline AI — tap any match for details & benefits',
+      'scanner_boosting': 'Analysing with Gemini AI...',
+      'scanner_gemini_done': 'AI result ready — tap for full details & benefits',
+      'scanner_offline_fallback': 'Offline mode — showing Offline AI analysis',
+      'offline_notice': 'Offline mode active: showing local encyclopedia.',
+      'health_report': 'Plant Health & Disease Report',
+      'symptoms': 'Observed Signs',
+      'causes': 'Possible Causes',
+      'treatment': 'Care & Treatment',
+      'prevention': 'Prevention Tips',
     },
     'hi': {
-      'app_title': 'वर्ल्ड ट्रीज़',
-      'explore': 'पेड़ खोजें',
-      'saved': 'ऑफ़लाइन सेव',
-      'live_scan': 'लाइव स्कैन',
-      'choose_language': 'भाषा चुनें',
-      'search_offline_hint': 'ऑफ़लाइन पेड़ खोजें (नाम, फ़ैमिली, जीनस)...',
-      'search_wiki_hint': 'ऑनलाइन विकिपीडिया में पेड़ खोजें...',
+      'app_title': 'बोटाना (Botana)',
+      'explore': 'खोजें',
+      'history': 'हिस्ट्री',
+      'saved': 'सेव्ड',
+      'live_scan': 'स्कैन',
+      'settings': 'सेटिंग्स',
+      'choose_language': 'भाषा (Language)',
+      'dark_mode': 'डार्क मोड',
+      'clear_cache': 'ऑफ़लाइन कैश साफ़ करें',
+      'clear_history': 'स्कैन हिस्ट्री साफ़ करें',
+      'cache_cleared': 'ऑफ़लाइन कैश साफ़ हो गया',
+      'history_cleared': 'स्कैन हिस्ट्री साफ़ हो गई',
+      'app_version': 'ऐप वर्ज़न',
+      'search_offline_hint': 'पेड़, फल, सब्ज़ी या फ़ायदे खोजें...',
+      'search_wiki_hint': 'ऑनलाइन विकिपीडिया में खोजें...',
       'search_gbif_hint': 'वैज्ञानिक नाम से खोजें (GBIF)...',
       'mode_offline': 'ऑफ़लाइन डेटा',
       'mode_wiki': 'ऑनलाइन विकी',
-      'mode_gbif': 'वैज्ञानिक (GBIF)',
-      'offline_ready_prefix': 'ऑफ़लाइन पेड़ उपलब्ध',
-      'loading_offline_db': 'ऑफ़लाइन पेड़ डेटाबेस लोड हो रहा है...',
-      'no_results': 'कोई पेड़ नहीं मिला। दूसरा नाम आज़माएँ या लाइव स्कैन करें।',
-      'saved_empty': 'अभी कोई पेड़ सेव नहीं है।\nकिसी भी पेड़ को खोलकर बुकमार्क दबाएँ।',
+      'mode_gbif': 'वैज्ञानिक',
+      'cat_all': 'सभी',
+      'cat_tree': 'पेड़',
+      'cat_fruit': 'फल',
+      'cat_vegetable': 'सब्ज़ियाँ',
+      'cat_medicinal': 'औषधीय',
+      'offline_ready_prefix': 'ऑफ़लाइन एंट्रीज़ उपलब्ध',
+      'loading_offline_db': 'ऑफ़लाइन डेटाबेस लोड हो रहा है...',
+      'no_results': 'कोई परिणाम नहीं मिला। दूसरा नाम आज़माएँ या स्कैन करें।',
+      'saved_empty': 'अभी कुछ सेव नहीं है।\nकिसी भी पेड़, फल या सब्ज़ी को खोलकर बुकमार्क दबाएँ।',
+      'history_empty': 'अभी कोई स्कैन हिस्ट्री नहीं है।\nकिसी भी पत्ती, पेड़, फल या सब्ज़ी को स्कैन करें।',
       'saved_toast': 'ऑफ़लाइन पढ़ने के लिए सेव हो गया',
       'removed_toast': 'सेव सूची से हटाया गया',
       'quick_facts': 'मुख्य जानकारी (ऑफ़लाइन)',
+      'nutrition_title': 'पोषक तत्व (Nutrition)',
+      'benefits_title': 'फ़ायदे (Benefits)',
+      'side_effects_title': 'नुकसान और सावधानियाँ (Side Effects)',
       'taxonomy': 'वनस्पति वर्गीकरण',
-      'about_tree': 'इस पेड़ के बारे में',
+      'about_tree': 'पूरी जानकारी',
       'kingdom': 'जगत',
       'order': 'गण',
       'family': 'कुल',
       'genus': 'वंश',
       'region': 'मूल क्षेत्र',
-      'height': 'ऊँचाई',
+      'height': 'आकार',
       'lifespan': 'आयु',
       'uses': 'उपयोग',
       'native_prefix': 'मूल क्षेत्र',
       'live_offline_badge': 'लाइव ऑफ़लाइन स्कैन',
+      'doctor_badge': 'प्लांट डॉक्टर मोड',
       'paused_badge': 'रुका हुआ — प्ले दबाएँ',
-      'ai_deep_scan': 'AI डीप स्कैन (ग्लोबल)',
+      'tab_identify': 'पहचानें',
+      'tab_doctor': 'बीमारी जाँच',
+      'ai_deep_scan': 'AI डीप स्कैन',
+      'check_disease': 'पौधे की बीमारी जाँचें',
       'gallery': 'गैलरी',
-      'scanner_starting': 'लाइव कैमरा और ऑफ़लाइन AI शुरू हो रहा है...',
-      'scanner_ready': 'कैमरा पत्ती, छाल, फूल या पेड़ पर रखें — लाइव ऑफ़लाइन स्कैन चालू है',
-      'scanner_live_found': 'लाइव ऑफ़लाइन AI — पूरी जानकारी के लिए टैप करें',
-      'scanner_boosting': 'Gemini ग्लोबल AI से पहचान हो रही है...',
-      'scanner_gemini_done': 'Gemini AI परिणाम — पूरी जानकारी के लिए टैप करें',
-      'scanner_offline_fallback': 'ऑफ़लाइन मोड — ऑफ़लाइन AI परिणाम दिख रहा है',
-      'offline_notice': 'ऑफ़लाइन मोड: लोकल ऑफ़लाइन ट्री डेटाबेस से परिणाम दिख रहे हैं।',
+      'scanner_starting': 'कैमरा और ऑफ़लाइन AI शुरू हो रहा है...',
+      'scanner_ready': 'कैमरा पत्ती, पेड़, फल या सब्ज़ी पर रखें',
+      'doctor_ready': 'बीमार पत्ती पर कैमरा रखकर जाँच बटन दबाएँ',
+      'scanner_live_found': 'ऑफ़लाइन AI — पूरी जानकारी और फ़ायदे देखने के लिए टैप करें',
+      'scanner_boosting': 'Gemini AI से जाँच हो रही है...',
+      'scanner_gemini_done': 'AI परिणाम तैयार — पूरी जानकारी के लिए टैप करें',
+      'scanner_offline_fallback': 'ऑफ़लाइन मोड — ऑफ़लाइन AI विश्लेषण दिख रहा है',
+      'offline_notice': 'ऑफ़लाइन मोड: लोकल डेटाबेस से परिणाम दिख रहे हैं।',
+      'health_report': 'पौधे की सेहत और बीमारी रिपोर्ट',
+      'symptoms': 'लक्षण',
+      'causes': 'संभावित कारण',
+      'treatment': 'इलाज और देखभाल',
+      'prevention': 'बचाव के उपाय',
+    },
+    'zh': {
+      'app_title': 'Botana 植物百科',
+      'explore': '探索',
+      'history': '记录',
+      'saved': '收藏',
+      'live_scan': '扫描',
+      'settings': '设置',
+      'choose_language': '语言',
+      'dark_mode': '深色模式',
+      'clear_cache': '清除离线缓存',
+      'clear_history': '清除扫描记录',
+      'cat_all': '全部',
+      'cat_tree': '树木',
+      'cat_fruit': '水果',
+      'cat_vegetable': '蔬菜',
+      'cat_medicinal': '药用',
+      'benefits_title': '功效与益处',
+      'side_effects_title': '注意事项与副作用',
+      'tab_identify': '识别',
+      'tab_doctor': '病害诊断',
+      'check_disease': '检测植物健康',
     },
     'es': {
-      'app_title': 'Árboles del Mundo',
+      'app_title': 'Botana',
       'explore': 'Explorar',
+      'history': 'Historial',
       'saved': 'Guardados',
-      'live_scan': 'Escáner',
-      'choose_language': 'Elegir idioma',
-      'search_offline_hint': 'Buscar árboles sin conexión...',
-      'search_wiki_hint': 'Buscar en la enciclopedia en línea...',
-      'search_gbif_hint': 'Buscar especies científicas (GBIF)...',
-      'mode_offline': 'Base Offline',
-      'mode_wiki': 'Wiki Online',
-      'mode_gbif': 'Científico (GBIF)',
-      'offline_ready_prefix': 'Árboles sin conexión listos',
-      'loading_offline_db': 'Cargando base de árboles sin conexión...',
-      'no_results': 'No se encontraron árboles. Prueba otro nombre o usa el Escáner.',
-      'saved_empty': 'Aún no hay árboles guardados.\nAbre cualquier árbol y pulsa el marcador.',
-      'saved_toast': 'Guardado para lectura sin conexión',
-      'removed_toast': 'Eliminado de Guardados',
-      'quick_facts': 'Datos rápidos (Offline)',
-      'taxonomy': 'Clasificación Botánica',
-      'about_tree': 'Acerca de este árbol',
-      'kingdom': 'Reino',
-      'order': 'Orden',
-      'family': 'Familia',
-      'genus': 'Género',
-      'region': 'Región',
-      'height': 'Altura',
-      'lifespan': 'Vida útil',
-      'uses': 'Usos',
-      'native_prefix': 'Nativo',
-      'live_offline_badge': 'ESCÁNER OFFLINE EN VIVO',
-      'paused_badge': 'PAUSADO — PULSA PLAY',
-      'ai_deep_scan': 'Escaneo IA Global',
-      'gallery': 'Galería',
-      'scanner_starting': 'Iniciando cámara e IA sin conexión...',
-      'scanner_ready': 'Apunta la cámara a una hoja, corteza o árbol — escaneando sin conexión',
-      'scanner_live_found': 'IA Offline en vivo — toca para ver detalles',
-      'scanner_boosting': 'Analizando con Gemini IA Global...',
-      'scanner_gemini_done': 'Resultado Gemini IA — toca para ver detalles',
-      'scanner_offline_fallback': 'Sin conexión — mostrando resultado de IA offline',
-      'offline_notice': 'Modo sin conexión: mostrando la enciclopedia local.',
+      'live_scan': 'Escanear',
+      'settings': 'Ajustes',
+      'choose_language': 'Idioma',
+      'dark_mode': 'Modo oscuro',
+      'cat_all': 'Todo',
+      'cat_tree': 'Árboles',
+      'cat_fruit': 'Frutas',
+      'cat_vegetable': 'Verduras',
+      'cat_medicinal': 'Medicinal',
+      'benefits_title': 'Beneficios',
+      'side_effects_title': 'Efectos secundarios y precauciones',
+      'tab_identify': 'Identificar',
+      'tab_doctor': 'Doctor Planta',
+      'check_disease': 'Revisar salud',
     },
     'fr': {
-      'app_title': 'Arbres du Monde',
+      'app_title': 'Botana',
       'explore': 'Explorer',
-      'saved': 'Hors ligne',
+      'history': 'Historique',
+      'saved': 'Favoris',
       'live_scan': 'Scanner',
-      'choose_language': 'Choisir la langue',
-      'search_offline_hint': 'Rechercher des arbres hors ligne...',
-      'search_wiki_hint': 'Rechercher dans l’encyclopédie en ligne...',
-      'search_gbif_hint': 'Rechercher des espèces scientifiques (GBIF)...',
-      'mode_offline': 'Base Hors ligne',
-      'mode_wiki': 'Wiki En ligne',
-      'mode_gbif': 'Scientifique (GBIF)',
-      'offline_ready_prefix': 'Arbres hors ligne prêts',
-      'loading_offline_db': 'Chargement de la base hors ligne...',
-      'no_results': 'Aucun arbre trouvé. Essayez un autre nom ou le Scanner.',
-      'saved_empty': 'Aucun arbre enregistré.\nOuvrez un arbre et appuyez sur le signet.',
-      'saved_toast': 'Enregistré hors ligne',
-      'removed_toast': 'Retiré des favoris hors ligne',
-      'quick_facts': 'Faits rapides (Hors ligne)',
-      'taxonomy': 'Classification Botanique',
-      'about_tree': 'À propos de cet arbre',
-      'kingdom': 'Règne',
-      'order': 'Ordre',
-      'family': 'Famille',
-      'genus': 'Genre',
-      'region': 'Région',
-      'height': 'Hauteur',
-      'lifespan': 'Durée de vie',
-      'uses': 'Usages',
-      'native_prefix': 'Origine',
-      'live_offline_badge': 'SCAN HORS LIGNE EN DIRECT',
-      'paused_badge': 'EN PAUSE — REPRENDRE',
-      'ai_deep_scan': 'Scan IA Global',
-      'gallery': 'Galerie',
-      'scanner_starting': 'Démarrage de la caméra et de l’IA hors ligne...',
-      'scanner_ready': 'Pointez la caméra vers une feuille, une écorce ou un arbre',
-      'scanner_live_found': 'IA Hors ligne — appuyez pour les détails',
-      'scanner_boosting': 'Analyse avec Gemini IA Global...',
-      'scanner_gemini_done': 'Résultat Gemini IA — appuyez pour les détails',
-      'scanner_offline_fallback': 'Hors ligne — résultat de l’IA locale',
-      'offline_notice': 'Mode hors ligne : encyclopédie locale affichée.',
+      'settings': 'Paramètres',
+      'choose_language': 'Langue',
+      'dark_mode': 'Mode sombre',
+      'cat_all': 'Tout',
+      'cat_tree': 'Arbres',
+      'cat_fruit': 'Fruits',
+      'cat_vegetable': 'Légumes',
+      'cat_medicinal': 'Médicinal',
+      'benefits_title': 'Bienfaits',
+      'side_effects_title': 'Effets secondaires et précautions',
+      'tab_identify': 'Identifier',
+      'tab_doctor': 'Docteur Plante',
+      'check_disease': 'Vérifier la santé',
     },
     'ar': {
-      'app_title': 'أشجار العالم',
+      'app_title': 'Botana',
       'explore': 'استكشف',
+      'history': 'السجل',
       'saved': 'المحفوظات',
-      'live_scan': 'مسح مباشر',
-      'choose_language': 'اختر اللغة',
-      'search_offline_hint': 'ابحث في الأشجار بدون إنترنت...',
-      'search_wiki_hint': 'ابحث في الموسوعة عبر الإنترنت...',
-      'search_gbif_hint': 'ابحث بالاسم العلمي (GBIF)...',
-      'mode_offline': 'بدون إنترنت',
-      'mode_wiki': 'ويكيبيديا',
-      'mode_gbif': 'علمي (GBIF)',
-      'offline_ready_prefix': 'شجرة متاحة بدون إنترنت',
-      'loading_offline_db': 'جاري تحميل قاعدة الأشجار...',
-      'no_results': 'لم يتم العثور على نتائج. جرّب اسماً آخر أو المسح المباشر.',
-      'saved_empty': 'لا توجد أشجار محفوظة بعد.\nافتح أي شجرة واضغط على الحفظ.',
-      'saved_toast': 'تم الحفظ للقراءة بدون إنترنت',
-      'removed_toast': 'تمت الإزالة من المحفوظات',
-      'quick_facts': 'حقائق سريعة (بدون إنترنت)',
-      'taxonomy': 'التصنيف النباتي',
-      'about_tree': 'حول هذه الشجرة',
-      'kingdom': 'المملكة',
-      'order': 'الرتبة',
-      'family': 'الفصيلة',
-      'genus': 'الجنس',
-      'region': 'الموطن',
-      'height': 'الارتفاع',
-      'lifespan': 'العمر',
-      'uses': 'الاستخدامات',
-      'native_prefix': 'الموطن',
-      'live_offline_badge': 'مسح مباشر بدون إنترنت',
-      'paused_badge': 'متوقف — اضغط تشغيل',
-      'ai_deep_scan': 'مسح ذكي عالمي',
-      'gallery': 'المعرض',
-      'scanner_starting': 'جاري تشغيل الكاميرا والذكاء الاصطناعي...',
-      'scanner_ready': 'وجّه الكاميرا نحو ورقة أو شجرة للتعرف عليها فوراً بدون إنترنت',
-      'scanner_live_found': 'ذكاء اصطناعي محلي — اضغط للتفاصيل',
-      'scanner_boosting': 'جاري التحليل عبر Gemini AI...',
-      'scanner_gemini_done': 'نتيجة Gemini AI — اضغط للتفاصيل',
-      'scanner_offline_fallback': 'وضع عدم الاتصال — عرض نتيجة الذكاء المحلي',
-      'offline_notice': 'وضع عدم الاتصال: عرض موسوعة الأشجار المحلية.',
+      'live_scan': 'مسح',
+      'settings': 'الإعدادات',
+      'choose_language': 'اللغة',
+      'dark_mode': 'الوضع الداكن',
+      'cat_all': 'الكل',
+      'cat_tree': 'أشجار',
+      'cat_fruit': 'فواكه',
+      'cat_vegetable': 'خضروات',
+      'cat_medicinal': 'طبي',
+      'benefits_title': 'الفوائد',
+      'side_effects_title': 'الأضرار والاحتياطات',
+      'tab_identify': 'تعرّف',
+      'tab_doctor': 'طبيب النبات',
+      'check_disease': 'فحص صحة النبات',
     },
     'bn': {
-      'app_title': 'ওয়ার্ল্ড ট্রিজ',
-      'explore': 'গাছ খুঁজুন',
-      'saved': 'অফলাইন সেভ',
-      'live_scan': 'লাইভ স্ক্যান',
-      'choose_language': 'ভাষা নির্বাচন করুন',
-      'search_offline_hint': 'অফলাইন গাছ খুঁজুন (নাম, পরিবার, গণ)...',
-      'search_wiki_hint': 'অনলাইন উইকিপিডিয়ায় গাছ খুঁজুন...',
-      'search_gbif_hint': 'বৈজ্ঞানিক নামে খুঁজুন (GBIF)...',
-      'mode_offline': 'অফলাইন ডেটা',
-      'mode_wiki': 'অনলাইন উইকি',
-      'mode_gbif': 'বৈজ্ঞানিক (GBIF)',
-      'offline_ready_prefix': 'টি অফলাইন গাছ প্রস্তুত',
-      'loading_offline_db': 'অফলাইন গাছের ডেটাবেস লোড হচ্ছে...',
-      'no_results': 'কোনো গাছ পাওয়া যায়নি। অন্য নাম চেষ্টা করুন বা লাইভ স্ক্যান করুন।',
-      'saved_empty': 'এখনো কোনো গাছ সেভ করা হয়নি।\nযেকোনো গাছ খুলে বুকমার্কে ট্যাপ করুন।',
-      'saved_toast': 'অফলাইনে পড়ার জন্য সেভ হয়েছে',
-      'removed_toast': 'অফলাইন তালিকা থেকে সরানো হয়েছে',
-      'quick_facts': 'সংক্ষিপ্ত তথ্য (অফলাইন)',
-      'taxonomy': 'উদ্ভিদ শ্রেণিবিন্যাস',
-      'about_tree': 'এই গাছ সম্পর্কে',
-      'kingdom': 'জগৎ',
-      'order': 'বর্গ',
-      'family': 'পরিবার',
-      'genus': 'গণ',
-      'region': 'আদি অঞ্চল',
-      'height': 'উচ্চতা',
-      'lifespan': 'আয়ুষ্কাল',
-      'uses': 'ব্যবহার',
-      'native_prefix': 'আদি নিবাস',
-      'live_offline_badge': 'লাইভ অফলাইন স্ক্যান',
-      'paused_badge': 'বিরতি — প্লে ট্যাপ করুন',
-      'ai_deep_scan': 'AI ডিপ স্ক্যান (গ্লোবাল)',
-      'gallery': 'গ্যালারি',
-      'scanner_starting': 'ক্যামেরা ও অফলাইন AI চালু হচ্ছে...',
-      'scanner_ready': 'পাতা, ফুল, ছাল বা গাছের দিকে ক্যামেরা ধরুন — অফলাইনে লাইভ স্ক্যান চলছে',
-      'scanner_live_found': 'লাইভ অফলাইন AI — বিস্তারিত জানতে ট্যাপ করুন',
-      'scanner_boosting': 'Gemini গ্লোবাল AI দিয়ে শনাক্ত করা হচ্ছে...',
-      'scanner_gemini_done': 'Gemini AI ফলাফল — বিস্তারিত জানতে ট্যাপ করুন',
-      'scanner_offline_fallback': 'অফলাইন মোড — অফলাইন AI ফলাফল দেখানো হচ্ছে',
-      'offline_notice': 'অফলাইন মোড: স্থানীয় গাছের ডেটাবেস দেখানো হচ্ছে।',
+      'app_title': 'Botana',
+      'explore': 'খুঁজুন',
+      'history': 'ইতিহাস',
+      'saved': 'সংরক্ষিত',
+      'live_scan': 'স্ক্যান',
+      'settings': 'সেটিংস',
+      'choose_language': 'ভাষা',
+      'dark_mode': 'ডার্ক মোড',
+      'cat_all': 'সব',
+      'cat_tree': 'গাছ',
+      'cat_fruit': 'ফল',
+      'cat_vegetable': 'সবজি',
+      'cat_medicinal': 'ভেষজ',
+      'benefits_title': 'উপকারিতা',
+      'side_effects_title': 'অপকারিতা ও সতর্কতা',
+      'tab_identify': 'শনাক্তকরণ',
+      'tab_doctor': 'রোগ নির্ণয়',
+      'check_disease': 'স্বাস্থ্য পরীক্ষা',
     },
     'pt': {
-      'app_title': 'Árvores do Mundo',
+      'app_title': 'Botana',
       'explore': 'Explorar',
+      'history': 'Histórico',
       'saved': 'Salvos',
       'live_scan': 'Scanner',
-      'choose_language': 'Escolher idioma',
-      'search_offline_hint': 'Pesquisar árvores offline...',
-      'search_wiki_hint': 'Pesquisar na enciclopédia online...',
-      'search_gbif_hint': 'Pesquisar espécies científicas (GBIF)...',
-      'mode_offline': 'Base Offline',
-      'mode_wiki': 'Wiki Online',
-      'mode_gbif': 'Científico (GBIF)',
-      'offline_ready_prefix': 'Árvores offline prontas',
-      'loading_offline_db': 'Carregando base offline de árvores...',
-      'no_results': 'Nenhuma árvore encontrada. Tente outro nome ou o Scanner.',
-      'saved_empty': 'Nenhuma árvore salva ainda.\nAbra uma árvore e toque no marcador.',
-      'saved_toast': 'Salvo para leitura offline',
-      'removed_toast': 'Removido dos salvos',
-      'quick_facts': 'Fatos rápidos (Offline)',
-      'taxonomy': 'Classificação Botânica',
-      'about_tree': 'Sobre esta árvore',
-      'kingdom': 'Reino',
-      'order': 'Ordem',
-      'family': 'Família',
-      'genus': 'Gênero',
-      'region': 'Região',
-      'height': 'Altura',
-      'lifespan': 'Vida útil',
-      'uses': 'Usos',
-      'native_prefix': 'Nativa',
-      'live_offline_badge': 'SCAN OFFLINE AO VIVO',
-      'paused_badge': 'PAUSADO — TOQUE PLAY',
-      'ai_deep_scan': 'Scan IA Global',
-      'gallery': 'Galeria',
-      'scanner_starting': 'Iniciando câmera e IA offline...',
-      'scanner_ready': 'Aponte a câmera para folha, casca ou árvore — escaneando offline',
-      'scanner_live_found': 'IA Offline ao vivo — toque para detalhes',
-      'scanner_boosting': 'Analisando com Gemini IA Global...',
-      'scanner_gemini_done': 'Resultado Gemini IA — toque para detalhes',
-      'scanner_offline_fallback': 'Modo offline — mostrando resultado da IA local',
-      'offline_notice': 'Modo offline: exibindo enciclopédia local.',
+      'settings': 'Configurações',
+      'choose_language': 'Idioma',
+      'dark_mode': 'Modo escuro',
+      'cat_all': 'Tudo',
+      'cat_tree': 'Árvores',
+      'cat_fruit': 'Frutas',
+      'cat_vegetable': 'Vegetais',
+      'cat_medicinal': 'Medicinal',
+      'benefits_title': 'Benefícios',
+      'side_effects_title': 'Efeitos colaterais e precauções',
+      'tab_identify': 'Identificar',
+      'tab_doctor': 'Doutor Planta',
+      'check_disease': 'Verificar saúde',
     },
     'ru': {
-      'app_title': 'Деревья мира',
-      'explore': 'Деревья',
+      'app_title': 'Botana',
+      'explore': 'Обзор',
+      'history': 'История',
       'saved': 'Сохранённые',
       'live_scan': 'Сканер',
-      'choose_language': 'Выберите язык',
-      'search_offline_hint': 'Поиск офлайн-деревьев (название, семейство)...',
-      'search_wiki_hint': 'Поиск в онлайн-энциклопедии...',
-      'search_gbif_hint': 'Научные виды (GBIF)...',
-      'mode_offline': 'Офлайн база',
-      'mode_wiki': 'Онлайн Вики',
-      'mode_gbif': 'Научные (GBIF)',
-      'offline_ready_prefix': 'Деревьев доступно офлайн',
-      'loading_offline_db': 'Загрузка офлайн-базы деревьев...',
-      'no_results': 'Деревья не найдены. Попробуйте другое название или Сканер.',
-      'saved_empty': 'Пока нет сохранённых деревьев.\nОткройте дерево и нажмите закладку.',
-      'saved_toast': 'Сохранено для чтения офлайн',
-      'removed_toast': 'Удалено из сохранённых',
-      'quick_facts': 'Краткие факты (Офлайн)',
-      'taxonomy': 'Ботаническая классификация',
-      'about_tree': 'Об этом дереве',
-      'kingdom': 'Царство',
-      'order': 'Порядок',
-      'family': 'Семейство',
-      'genus': 'Род',
-      'region': 'Регион',
-      'height': 'Высота',
-      'lifespan': 'Срок жизни',
-      'uses': 'Применение',
-      'native_prefix': 'Родина',
-      'live_offline_badge': 'ОФЛАЙН СКАНЕР',
-      'paused_badge': 'ПАУЗА — НАЖМИТЕ ПЛЕЙ',
-      'ai_deep_scan': 'Глубокий ИИ (Онлайн)',
-      'gallery': 'Галерея',
-      'scanner_starting': 'Запуск камеры и офлайн ИИ...',
-      'scanner_ready': 'Наведите камеру на лист, кору или дерево — офлайн-сканирование',
-      'scanner_live_found': 'Офлайн ИИ — нажмите для подробностей',
-      'scanner_boosting': 'Анализ через Gemini AI...',
-      'scanner_gemini_done': 'Результат Gemini AI — нажмите для подробностей',
-      'scanner_offline_fallback': 'Нет сети — показан результат офлайн ИИ',
-      'offline_notice': 'Офлайн-режим: показана локальная база деревьев.',
+      'settings': 'Настройки',
+      'choose_language': 'Язык',
+      'dark_mode': 'Тёмная тема',
+      'cat_all': 'Все',
+      'cat_tree': 'Деревья',
+      'cat_fruit': 'Фрукты',
+      'cat_vegetable': 'Овощи',
+      'cat_medicinal': 'Лечебные',
+      'benefits_title': 'Польза',
+      'side_effects_title': 'Вред и противопоказания',
+      'tab_identify': 'Определить',
+      'tab_doctor': 'Доктор растений',
+      'check_disease': 'Проверить здоровье',
     },
     'ur': {
-      'app_title': 'دنیا کے درخت',
-      'explore': 'درخت تلاش کریں',
-      'saved': 'آف لائن محفوظ',
-      'live_scan': 'لائیو اسکین',
-      'choose_language': 'زبان منتخب کریں',
-      'search_offline_hint': 'آف لائن درخت تلاش کریں...',
-      'search_wiki_hint': 'آن لائن انسائیکلوپیڈیا میں تلاش کریں...',
-      'search_gbif_hint': 'سائنسی نام سے تلاش کریں (GBIF)...',
-      'mode_offline': 'آف لائن ڈیٹا',
-      'mode_wiki': 'آن لائن ویکی',
-      'mode_gbif': 'سائنسی (GBIF)',
-      'offline_ready_prefix': 'آف لائن درخت دستیاب ہیں',
-      'loading_offline_db': 'آف لائن درختوں کا ڈیٹا لوڈ ہو رہا ہے...',
-      'no_results': 'کوئی درخت نہیں ملا۔ دوسرا نام آزمائیں یا لائیو اسکین کریں۔',
-      'saved_empty': 'ابھی کوئی درخت محفوظ نہیں۔\nکسی بھی درخت کو کھول کر بک مارک دبائیں۔',
-      'saved_toast': 'آف لائن پڑھنے کے لیے محفوظ ہو گیا',
-      'removed_toast': 'محفوظ فہرست سے ہٹا دیا گیا',
-      'quick_facts': 'اہم معلومات (آف لائن)',
-      'taxonomy': 'نباتاتی درجہ بندی',
-      'about_tree': 'اس درخت کے بارے میں',
-      'kingdom': 'عالم',
-      'order': 'رتبہ',
-      'family': 'خاندان',
-      'genus': 'جنس',
-      'region': 'علاقہ',
-      'height': 'اونچائی',
-      'lifespan': 'عمر',
-      'uses': 'استعمال',
-      'native_prefix': 'آبائی علاقہ',
-      'live_offline_badge': 'لائیو آف لائن اسکین',
-      'paused_badge': 'رکا ہوا — پلے دبائیں',
-      'ai_deep_scan': 'AI ڈیپ اسکین (عالمی)',
-      'gallery': 'گیلری',
-      'scanner_starting': 'کیمرہ اور آف لائن AI شروع ہو رہا ہے...',
-      'scanner_ready': 'کیمرہ پتے، پھول، چھال یا درخت کی طرف رکھیں — آف لائن اسکین جاری ہے',
-      'scanner_live_found': 'لائیو آف لائن AI — تفصیلات کے لیے ٹیپ کریں',
-      'scanner_boosting': 'Gemini عالمی AI سے شناخت ہو رہی ہے...',
-      'scanner_gemini_done': 'Gemini AI نتیجہ — تفصیلات کے لیے ٹیپ کریں',
-      'scanner_offline_fallback': 'آف لائن موڈ — آف لائن AI نتیجہ دکھایا جا رہا ہے',
-      'offline_notice': 'آف لائن موڈ: مقامی درختوں کا ڈیٹا دکھایا جا رہا ہے۔',
+      'app_title': 'Botana',
+      'explore': 'تلاش',
+      'history': 'تاریخ',
+      'saved': 'محفوظ',
+      'live_scan': 'اسکین',
+      'settings': 'ترتیبات',
+      'choose_language': 'زبان',
+      'dark_mode': 'ڈارک موڈ',
+      'cat_all': 'سب',
+      'cat_tree': 'درخت',
+      'cat_fruit': 'پھل',
+      'cat_vegetable': 'سبزیاں',
+      'cat_medicinal': 'ادویاتی',
+      'benefits_title': 'فوائد',
+      'side_effects_title': 'نقصانات اور احتیاط',
+      'tab_identify': 'شناخت',
+      'tab_doctor': 'پودوں کا ڈاکٹر',
+      'check_disease': 'بیماری کی جانچ',
     },
   };
 }
@@ -563,9 +474,10 @@ void showLanguagePickerSheet(BuildContext context) {
                     leading: CircleAvatar(
                       backgroundColor: selected
                           ? const Color(0xFF1B5E20)
-                          : Colors.green.shade50,
-                      foregroundColor:
-                          selected ? Colors.white : const Color(0xFF1B5E20),
+                          : Theme.of(ctx).colorScheme.primaryContainer,
+                      foregroundColor: selected
+                          ? Colors.white
+                          : Theme.of(ctx).colorScheme.onPrimaryContainer,
                       child: Text(
                         lang.code.toUpperCase(),
                         style: const TextStyle(
@@ -598,16 +510,129 @@ void showLanguagePickerSheet(BuildContext context) {
   );
 }
 
+void showSettingsSheet(BuildContext context, {VoidCallback? onHistoryCleared}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (ctx) {
+      return ValueListenableBuilder<ThemeMode>(
+        valueListenable: AppSettings.themeNotifier,
+        builder: (_, themeMode, __) {
+          final isDark = themeMode == ThemeMode.dark ||
+              (themeMode == ThemeMode.system &&
+                  Theme.of(ctx).brightness == Brightness.dark);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.settings, color: Color(0xFF2E7D32)),
+                        const SizedBox(width: 10),
+                        Text(
+                          AppStrings.t('settings'),
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: Icon(
+                      isDark ? Icons.dark_mode : Icons.light_mode,
+                      color: const Color(0xFF2E7D32),
+                    ),
+                    title: Text(AppStrings.t('dark_mode')),
+                    value: isDark,
+                    onChanged: (val) => AppSettings.setDarkMode(val),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.language, color: Color(0xFF2E7D32)),
+                    title: Text(AppStrings.t('choose_language')),
+                    subtitle: Text(
+                      '${AppStrings.current.nativeName} (${AppStrings.current.englishName})',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showLanguagePickerSheet(context);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.cleaning_services_outlined,
+                        color: Color(0xFF2E7D32)),
+                    title: Text(AppStrings.t('clear_cache')),
+                    onTap: () async {
+                      await LocalTreeStorage.clearArticleCache();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(AppStrings.t('cache_cleared'))),
+                        );
+                      }
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.history_toggle_off,
+                        color: Colors.orange),
+                    title: Text(AppStrings.t('clear_history')),
+                    onTap: () async {
+                      await ScanHistoryStorage.clearHistory();
+                      onHistoryCleared?.call();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(AppStrings.t('history_cleared'))),
+                        );
+                      }
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.eco, color: Color(0xFF2E7D32)),
+                    title: Text('$kAppName v$kAppVersion'),
+                    subtitle: Text(
+                      'Offline DB: ${OfflineTreeDatabase.totalCount} items (Trees, Fruits & Vegetables)',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
 class TreeItem {
   final String title;
   final String scientificName;
   final String subtitle;
+  final String category; // 'tree', 'fruit', 'vegetable'
+  final bool isMedicinal;
   final String? region;
   final String? height;
   final String? lifespan;
   final String? uses;
+  final String? nutrition;
+  final String? benefits;
+  final String? sideEffects;
   final String? offlineSummary;
   final String? imageUrl;
+  final String? assetImage;
+  final String? localImagePath;
   final String? family;
   final String? genus;
   final String? order;
@@ -616,45 +641,97 @@ class TreeItem {
     required this.title,
     required this.scientificName,
     required this.subtitle,
+    this.category = 'tree',
+    this.isMedicinal = false,
     this.region,
     this.height,
     this.lifespan,
     this.uses,
+    this.nutrition,
+    this.benefits,
+    this.sideEffects,
     this.offlineSummary,
     this.imageUrl,
+    this.assetImage,
+    this.localImagePath,
     this.family,
     this.genus,
     this.order,
   });
 
   String get cacheKey =>
-      (scientificName.isNotEmpty ? scientificName : title).toLowerCase().trim();
+      '${category}_${(scientificName.isNotEmpty ? scientificName : title).toLowerCase().trim()}';
+
+  TreeItem copyWith({
+    String? imageUrl,
+    String? assetImage,
+    String? localImagePath,
+    String? benefits,
+    String? sideEffects,
+    String? nutrition,
+    String? category,
+  }) =>
+      TreeItem(
+        title: title,
+        scientificName: scientificName,
+        subtitle: subtitle,
+        category: category ?? this.category,
+        isMedicinal: isMedicinal,
+        region: region,
+        height: height,
+        lifespan: lifespan,
+        uses: uses,
+        nutrition: nutrition ?? this.nutrition,
+        benefits: benefits ?? this.benefits,
+        sideEffects: sideEffects ?? this.sideEffects,
+        offlineSummary: offlineSummary,
+        imageUrl: imageUrl ?? this.imageUrl,
+        assetImage: assetImage ?? this.assetImage,
+        localImagePath: localImagePath ?? this.localImagePath,
+        family: family,
+        genus: genus,
+        order: order,
+      );
 
   Map<String, dynamic> toJson() => {
         'title': title,
         'scientificName': scientificName,
         'subtitle': subtitle,
+        'category': category,
+        'isMedicinal': isMedicinal,
         'region': region,
         'height': height,
         'lifespan': lifespan,
         'uses': uses,
+        'nutrition': nutrition,
+        'benefits': benefits,
+        'sideEffects': sideEffects,
         'offlineSummary': offlineSummary,
         'imageUrl': imageUrl,
+        'assetImage': assetImage,
+        'localImagePath': localImagePath,
         'family': family,
         'genus': genus,
         'order': order,
       };
 
   factory TreeItem.fromJson(Map<String, dynamic> m) => TreeItem(
-        title: m['title']?.toString() ?? 'Tree',
+        title: m['title']?.toString() ?? 'Plant',
         scientificName: m['scientificName']?.toString() ?? '',
         subtitle: m['subtitle']?.toString() ?? '',
+        category: m['category']?.toString() ?? 'tree',
+        isMedicinal: m['isMedicinal'] == true,
         region: m['region']?.toString(),
         height: m['height']?.toString(),
         lifespan: m['lifespan']?.toString(),
         uses: m['uses']?.toString(),
+        nutrition: m['nutrition']?.toString(),
+        benefits: m['benefits']?.toString(),
+        sideEffects: m['sideEffects']?.toString(),
         offlineSummary: m['offlineSummary']?.toString(),
         imageUrl: m['imageUrl']?.toString(),
+        assetImage: m['assetImage']?.toString(),
+        localImagePath: m['localImagePath']?.toString(),
         family: m['family']?.toString(),
         genus: m['genus']?.toString(),
         order: m['order']?.toString(),
@@ -680,6 +757,7 @@ class TreeItem {
       subtitle: (desc != null && desc.isNotEmpty)
           ? desc
           : (fallbackSub.isNotEmpty ? fallbackSub : 'World tree species'),
+      category: 'tree',
       region: (region != null && region.isNotEmpty) ? region : null,
       height: m['h']?.toString(),
       lifespan: m['l']?.toString(),
@@ -693,13 +771,17 @@ class TreeItem {
 }
 
 class OfflineTreeDatabase {
-  static final List<TreeItem> _allTrees = [];
+  static final List<TreeItem> _allItems = [];
   static final Map<String, TreeItem> _byKey = {};
+  static final Map<String, String> _assetImages = {};
   static bool _loaded = false;
   static Future<void>? _loadingFuture;
 
-  static int get totalCount => _allTrees.length;
+  static int get totalCount => _allItems.length;
   static bool get isLoaded => _loaded;
+
+  static String? findAssetImage(String name) =>
+      _assetImages[name.toLowerCase().trim()];
 
   static Future<void> ensureLoaded() {
     if (_loaded) return Future.value();
@@ -708,11 +790,25 @@ class OfflineTreeDatabase {
   }
 
   static Future<void> _loadInternal() async {
-    _allTrees.clear();
+    _allItems.clear();
     _byKey.clear();
+    _assetImages.clear();
 
-    for (final item in _curatedOfflineTrees) {
-      _addIfNew(item);
+    try {
+      final manifestRaw =
+          await rootBundle.loadString('assets/images/trees/manifest.json');
+      final decoded = json.decode(manifestRaw);
+      if (decoded is Map) {
+        decoded.forEach((k, v) {
+          if (k != null && v != null) {
+            _assetImages[k.toString().toLowerCase().trim()] = v.toString();
+          }
+        });
+      }
+    } catch (_) {}
+
+    for (final item in _curatedEncyclopedia) {
+      _addIfNew(item, allowSameSciIfDifferentCategory: true);
     }
 
     try {
@@ -739,45 +835,73 @@ class OfflineTreeDatabase {
     _loaded = true;
   }
 
-  static void _addIfNew(TreeItem item) {
+  static void _addIfNew(
+    TreeItem item, {
+    bool allowSameSciIfDifferentCategory = false,
+  }) {
     final k1 = item.scientificName.toLowerCase().trim();
     final k2 = item.title.toLowerCase().trim();
     if (k1.isEmpty && k2.isEmpty) return;
-    if ((k1.isNotEmpty && _byKey.containsKey(k1)) ||
-        (k2.isNotEmpty && _byKey.containsKey(k2))) {
+    if (!allowSameSciIfDifferentCategory) {
+      if ((k1.isNotEmpty && _byKey.containsKey(k1)) ||
+          (k2.isNotEmpty && _byKey.containsKey(k2))) {
+        return;
+      }
+    } else if (k2.isNotEmpty && _byKey.containsKey(k2)) {
       return;
     }
-    _allTrees.add(item);
-    if (k1.isNotEmpty) _byKey[k1] = item;
-    if (k2.isNotEmpty) _byKey[k2] = item;
+    final bundled = item.assetImage ?? _assetImages[k1] ?? _assetImages[k2];
+    final enriched =
+        bundled != null ? item.copyWith(assetImage: bundled) : item;
+    _allItems.add(enriched);
+    if (k1.isNotEmpty && !_byKey.containsKey(k1)) _byKey[k1] = enriched;
+    if (k2.isNotEmpty) _byKey[k2] = enriched;
   }
 
   static TreeItem? findExact(String name) => _byKey[name.toLowerCase().trim()];
 
-  static List<TreeItem> getFeatured({int limit = 40}) {
-    if (_allTrees.length <= limit) return List<TreeItem>.from(_allTrees);
-    return _allTrees.sublist(0, limit);
+  static bool _matchesCategory(TreeItem item, String filter) {
+    if (filter == 'all') return true;
+    if (filter == 'medicinal') return item.isMedicinal;
+    return item.category == filter;
   }
 
-  static List<TreeItem> search(String query, {int limit = 80}) {
+  static List<TreeItem> getFeatured({
+    String categoryFilter = 'all',
+    int limit = 50,
+  }) {
+    final filtered = _allItems.where((t) => _matchesCategory(t, categoryFilter));
+    return filtered.take(limit).toList();
+  }
+
+  static List<TreeItem> search(
+    String query, {
+    String categoryFilter = 'all',
+    int limit = 80,
+  }) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return getFeatured(limit: limit);
+    if (q.isEmpty) {
+      return getFeatured(categoryFilter: categoryFilter, limit: limit);
+    }
 
     final prefixMatches = <TreeItem>[];
     final containsMatches = <TreeItem>[];
 
-    for (final tree in _allTrees) {
-      final t = tree.title.toLowerCase();
-      final s = tree.scientificName.toLowerCase();
+    for (final item in _allItems) {
+      if (!_matchesCategory(item, categoryFilter)) continue;
+      final t = item.title.toLowerCase();
+      final s = item.scientificName.toLowerCase();
       if (t.startsWith(q) || s.startsWith(q)) {
-        prefixMatches.add(tree);
+        prefixMatches.add(item);
       } else if (t.contains(q) ||
           s.contains(q) ||
-          (tree.family?.toLowerCase().contains(q) ?? false) ||
-          (tree.genus?.toLowerCase().contains(q) ?? false) ||
-          (tree.region?.toLowerCase().contains(q) ?? false) ||
-          tree.subtitle.toLowerCase().contains(q)) {
-        containsMatches.add(tree);
+          (item.family?.toLowerCase().contains(q) ?? false) ||
+          (item.genus?.toLowerCase().contains(q) ?? false) ||
+          (item.region?.toLowerCase().contains(q) ?? false) ||
+          (item.benefits?.toLowerCase().contains(q) ?? false) ||
+          (item.nutrition?.toLowerCase().contains(q) ?? false) ||
+          item.subtitle.toLowerCase().contains(q)) {
+        containsMatches.add(item);
       }
       if (prefixMatches.length >= limit) break;
     }
@@ -788,6 +912,32 @@ class OfflineTreeDatabase {
       combined.addAll(containsMatches.take(remaining));
     }
     return combined;
+  }
+
+  static String defaultBenefitsFor(TreeItem item) {
+    if (item.benefits != null && item.benefits!.trim().isNotEmpty) {
+      return item.benefits!;
+    }
+    if (item.category == 'fruit') {
+      return 'Rich in natural vitamins, dietary fibre, hydration, and protective plant antioxidants that support daily energy and immunity.';
+    }
+    if (item.category == 'vegetable') {
+      return 'Provides essential micronutrients, gut-friendly dietary fibre, and low-calorie nourishment for heart and metabolic health.';
+    }
+    return 'Provides ecological shade, oxygen production, carbon capture, and wildlife habitat. Many tree species also hold traditional forestry or herbal value.';
+  }
+
+  static String defaultSideEffectsFor(TreeItem item) {
+    if (item.sideEffects != null && item.sideEffects!.trim().isNotEmpty) {
+      return item.sideEffects!;
+    }
+    if (item.category == 'fruit') {
+      return 'Eat in balanced portions if managing blood sugar or allergies; wash peels thoroughly before eating and avoid chewing hard seeds/pits.';
+    }
+    if (item.category == 'vegetable') {
+      return 'Wash thoroughly before cooking; excessive raw intake of some vegetables can cause mild bloating or interact with specific medical diets.';
+    }
+    return 'Do not consume wild leaves, bark, sap, or seeds without verified botanical identification; tree sap or pollen can trigger allergies in sensitive people.';
   }
 }
 
@@ -860,19 +1010,357 @@ class LocalTreeStorage {
       return null;
     }
   }
+
+  static Future<void> clearArticleCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys =
+          prefs.getKeys().where((k) => k.startsWith(_cachePrefix)).toList();
+      for (final k in keys) {
+        await prefs.remove(k);
+      }
+    } catch (_) {}
+  }
 }
 
-const List<TreeItem> _curatedOfflineTrees = [
+class ScanHistoryEntry {
+  final String id;
+  final String scanType; // 'identify' or 'disease'
+  final String title;
+  final String scientificName;
+  final double confidence;
+  final String source;
+  final String timestampIso;
+  final String? category;
+  final String? localImagePath;
+  final String? assetImage;
+  final String? healthStatus;
+  final int? healthScore;
+  final String? symptoms;
+  final String? causes;
+  final String? treatment;
+  final String? prevention;
+
+  const ScanHistoryEntry({
+    required this.id,
+    required this.scanType,
+    required this.title,
+    required this.scientificName,
+    required this.confidence,
+    required this.source,
+    required this.timestampIso,
+    this.category,
+    this.localImagePath,
+    this.assetImage,
+    this.healthStatus,
+    this.healthScore,
+    this.symptoms,
+    this.causes,
+    this.treatment,
+    this.prevention,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'scanType': scanType,
+        'title': title,
+        'scientificName': scientificName,
+        'confidence': confidence,
+        'source': source,
+        'timestampIso': timestampIso,
+        'category': category,
+        'localImagePath': localImagePath,
+        'assetImage': assetImage,
+        'healthStatus': healthStatus,
+        'healthScore': healthScore,
+        'symptoms': symptoms,
+        'causes': causes,
+        'treatment': treatment,
+        'prevention': prevention,
+      };
+
+  factory ScanHistoryEntry.fromJson(Map<String, dynamic> m) => ScanHistoryEntry(
+        id: m['id']?.toString() ?? '',
+        scanType: m['scanType']?.toString() ?? 'identify',
+        title: m['title']?.toString() ?? 'Scan',
+        scientificName: m['scientificName']?.toString() ?? '',
+        confidence: (m['confidence'] is num)
+            ? (m['confidence'] as num).toDouble()
+            : 0.0,
+        source: m['source']?.toString() ?? 'Offline AI',
+        timestampIso:
+            m['timestampIso']?.toString() ?? DateTime.now().toIso8601String(),
+        category: m['category']?.toString(),
+        localImagePath: m['localImagePath']?.toString(),
+        assetImage: m['assetImage']?.toString(),
+        healthStatus: m['healthStatus']?.toString(),
+        healthScore: m['healthScore'] is num
+            ? (m['healthScore'] as num).toInt()
+            : null,
+        symptoms: m['symptoms']?.toString(),
+        causes: m['causes']?.toString(),
+        treatment: m['treatment']?.toString(),
+        prevention: m['prevention']?.toString(),
+      );
+}
+
+class ScanHistoryStorage {
+  static const String _key = 'botana_scan_history_v1';
+  static final ValueNotifier<int> revisionNotifier = ValueNotifier<int>(0);
+
+  static Future<List<ScanHistoryEntry>> getHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getStringList(_key) ?? [];
+      final out = <ScanHistoryEntry>[];
+      for (final s in raw) {
+        try {
+          final decoded = json.decode(s);
+          if (decoded is Map<String, dynamic>) {
+            out.add(ScanHistoryEntry.fromJson(decoded));
+          }
+        } catch (_) {}
+      }
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> addEntry(ScanHistoryEntry entry) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = await getHistory();
+      list.insert(0, entry);
+      if (list.length > 60) {
+        list.removeRange(60, list.length);
+      }
+      await prefs.setStringList(
+        _key,
+        list.map((e) => json.encode(e.toJson())).toList(),
+      );
+      revisionNotifier.value++;
+    } catch (_) {}
+  }
+
+  static Future<void> removeEntry(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = await getHistory();
+      list.removeWhere((e) => e.id == id);
+      await prefs.setStringList(
+        _key,
+        list.map((e) => json.encode(e.toJson())).toList(),
+      );
+      revisionNotifier.value++;
+    } catch (_) {}
+  }
+
+  static Future<void> clearHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_key);
+      revisionNotifier.value++;
+    } catch (_) {}
+  }
+}
+
+class DiseaseDiagnosis {
+  final String plantName;
+  final String diseaseName;
+  final String healthStatus; // 'Healthy', 'Mild Stress', 'Disease Risk'
+  final int healthScore; // 0-100
+  final String symptoms;
+  final String causes;
+  final String treatment;
+  final String prevention;
+  final String source;
+  final String? localImagePath;
+
+  const DiseaseDiagnosis({
+    required this.plantName,
+    required this.diseaseName,
+    required this.healthStatus,
+    required this.healthScore,
+    required this.symptoms,
+    required this.causes,
+    required this.treatment,
+    required this.prevention,
+    required this.source,
+    this.localImagePath,
+  });
+}
+
+class OfflineDiseaseAnalyzer {
+  /// Fast on-device leaf foliage colour & spot analysis when offline.
+  static Future<DiseaseDiagnosis> analyzeLeafFile(
+    File file, {
+    String? detectedPlantName,
+  }) async {
+    final plantLabel = (detectedPlantName != null &&
+            detectedPlantName.trim().isNotEmpty)
+        ? detectedPlantName
+        : 'Scanned Plant / Leaf';
+    try {
+      final bytes = await file.readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) {
+        return _fallbackResult(plantLabel, file.path);
+      }
+      final oriented = img.bakeOrientation(decoded);
+      final small = img.copyResizeCropSquare(oriented, size: 128);
+
+      int total = 0;
+      int healthyGreen = 0;
+      int yellowChlorosis = 0;
+      int brownBlight = 0;
+      int darkSpot = 0;
+      int palePowdery = 0;
+
+      for (int y = 16; y < 112; y++) {
+        for (int x = 16; x < 112; x++) {
+          final p = small.getPixel(x, y);
+          final r = p.r.toInt();
+          final g = p.g.toInt();
+          final b = p.b.toInt();
+          total++;
+
+          if (g > r + 14 && g > b + 14 && g > 50) {
+            healthyGreen++;
+          } else if (r > 135 && g > 120 && b < 95 && (r - g).abs() < 45) {
+            yellowChlorosis++;
+          } else if (r > 85 && g > 45 && g < r - 15 && b < 65) {
+            brownBlight++;
+          } else if (r < 50 && g < 50 && b < 50) {
+            darkSpot++;
+          } else if (r > 195 && g > 195 && b > 195) {
+            palePowdery++;
+          }
+        }
+      }
+
+      if (total == 0) return _fallbackResult(plantLabel, file.path);
+
+      final greenPct = (healthyGreen * 100.0) / total;
+      final yellowPct = (yellowChlorosis * 100.0) / total;
+      final brownPct = (brownBlight * 100.0) / total;
+      final darkPct = (darkSpot * 100.0) / total;
+      final palePct = (palePowdery * 100.0) / total;
+
+      if (brownPct >= 14.0 || (brownPct >= 8.0 && darkPct >= 14.0)) {
+        final score = (62 - brownPct.round()).clamp(25, 60);
+        return DiseaseDiagnosis(
+          plantName: plantLabel,
+          diseaseName: 'Leaf Spot / Fungal Blight Risk',
+          healthStatus: 'Disease Risk',
+          healthScore: score,
+          symptoms:
+              'Noticeable brown/necrotic patches (${brownPct.toStringAsFixed(0)}%) detected on the foliage.',
+          causes:
+              'Commonly linked to fungal leaf spot, bacterial blight, overhead watering splash, or severe sunburn.',
+          treatment:
+              'Prune heavily spotted leaves with clean scissors. Spray diluted cold-pressed Neem oil (5 ml neem oil + 2 ml mild liquid soap in 1 litre water) in the evening every 7 days.',
+          prevention:
+              'Water directly at the soil base instead of wetting leaves, improve air circulation, and avoid waterlogged pots.',
+          source: 'Offline Plant Doctor',
+          localImagePath: file.path,
+        );
+      }
+
+      if (yellowPct >= 16.0) {
+        final score = (74 - (yellowPct * 0.7).round()).clamp(40, 72);
+        return DiseaseDiagnosis(
+          plantName: plantLabel,
+          diseaseName: 'Leaf Yellowing (Chlorosis / Nutrient Stress)',
+          healthStatus: 'Mild Stress',
+          healthScore: score,
+          symptoms:
+              'Elevated yellowing (${yellowPct.toStringAsFixed(0)}%) detected across the scanned leaf area.',
+          causes:
+              'Often caused by overwatering/poor drainage, nitrogen or iron deficiency, or root stress.',
+          treatment:
+              'Check top 2 inches of soil before watering again. Feed balanced vermicompost or organic NPK fertiliser and ensure pot drainage holes are clear.',
+          prevention:
+              'Maintain a steady watering schedule, provide morning sunlight, and refresh topsoil with compost every 4–6 weeks.',
+          source: 'Offline Plant Doctor',
+          localImagePath: file.path,
+        );
+      }
+
+      if (palePct >= 28.0 && greenPct >= 12.0) {
+        return DiseaseDiagnosis(
+          plantName: plantLabel,
+          diseaseName: 'Possible Powdery Mildew / Pale Foliage',
+          healthStatus: 'Mild Stress',
+          healthScore: 68,
+          symptoms:
+              'Whitish or pale surface patches (${palePct.toStringAsFixed(0)}%) visible alongside green tissue.',
+          causes:
+              'Can indicate powdery mildew fungus in humid shaded spots, spider mite stippling, or strong camera glare.',
+          treatment:
+              'Wipe leaves gently and apply baking soda spray (1 tsp baking soda + 1 litre water + 2 drops mild soap) or neem oil spray in late afternoon.',
+          prevention:
+              'Move plant to a brighter, breezy spot and avoid overcrowding branches.',
+          source: 'Offline Plant Doctor',
+          localImagePath: file.path,
+        );
+      }
+
+      final healthyScore = (76 + (greenPct * 0.35)).round().clamp(78, 96);
+      return DiseaseDiagnosis(
+        plantName: plantLabel,
+        diseaseName: 'Healthy Foliage',
+        healthStatus: 'Healthy',
+        healthScore: healthyScore,
+        symptoms:
+            'Predominantly vibrant green leaf colour with minimal brown or yellow stress patches.',
+        causes:
+            'Good chlorophyll levels, balanced watering, and healthy sunlight exposure.',
+        treatment:
+            'No chemical treatment needed. Continue regular watering, periodic organic compost, and monthly leaf inspection.',
+        prevention:
+            'Keep soil well-drained, remove fallen dry leaves, and use preventive neem oil mist once a month during monsoon.',
+        source: 'Offline Plant Doctor',
+        localImagePath: file.path,
+      );
+    } catch (_) {
+      return _fallbackResult(plantLabel, file.path);
+    }
+  }
+
+  static DiseaseDiagnosis _fallbackResult(String plantLabel, String path) {
+    return DiseaseDiagnosis(
+      plantName: plantLabel,
+      diseaseName: 'Basic Offline Check',
+      healthStatus: 'Mild Stress',
+      healthScore: 70,
+      symptoms: 'Could not clearly isolate leaf pixels in this lighting.',
+      causes: 'Low light, shadow, or busy background.',
+      treatment:
+          'Retake a close-up photo of a single leaf in bright daylight, or connect to the internet for Gemini AI Plant Doctor diagnosis.',
+      prevention:
+          'Ensure balanced watering, clean air flow, and periodic organic neem oil care.',
+      source: 'Offline Plant Doctor',
+      localImagePath: path,
+    );
+  }
+}
+
+const List<TreeItem> _curatedEncyclopedia = [
   TreeItem(
     title: 'Neem',
     scientificName: 'Azadirachta indica',
     subtitle: 'Medicinal evergreen tree native to the Indian subcontinent',
+    category: 'tree',
+    isMedicinal: true,
     region: 'India & Indian Subcontinent',
     height: '15–20 m (up to 35 m)',
     lifespan: '150–200 years',
-    uses: 'Ayurvedic medicine, natural pesticide, neem oil, shade',
-    offlineSummary:
-        'Neem is a fast-growing drought-resistant tree in the mahogany family. Its leaves, bark, and seeds have strong antibacterial properties and are widely used in medicine and organic farming.',
+    uses: 'Ayurvedic medicine, natural pesticide, neem oil, dental twigs, shade',
+    nutrition: 'Azadirachtin, Vitamin E, Fatty Acids, Quercetin, Antioxidants',
+    benefits: 'Purifies blood and supports clear skin; strong antibacterial & antifungal action; boosts oral hygiene and immunity; eco-friendly natural pest repellent.',
+    sideEffects: 'Neem oil should NOT be ingested (can be toxic, especially to children); avoid medicinal doses during pregnancy or trying to conceive; excess intake may lower blood sugar too much or strain kidneys/liver.',
+    offlineSummary: 'Neem is a fast-growing drought-resistant tree in the mahogany family. Its leaves, bark, and seeds contain azadirachtin and nimbin with strong antimicrobial properties.',
     family: 'Meliaceae',
     genus: 'Azadirachta',
     order: 'Sapindales',
@@ -881,12 +1369,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Banyan',
     scientificName: 'Ficus benghalensis',
     subtitle: 'National tree of India famous for spreading aerial prop roots',
+    category: 'tree',
+    isMedicinal: true,
     region: 'Indian Subcontinent',
     height: '20–30 m',
     lifespan: '300–500+ years',
-    uses: 'Dense shade, wildlife habitat, traditional medicine',
-    offlineSummary:
-        'The Banyan tree grows aerial roots from its branches that reach the soil and thicken into woody trunks, allowing a single tree to spread across acres.',
+    uses: 'Dense shade, wildlife habitat, traditional bark & root remedies',
+    nutrition: 'Tannins, Flavonoids, Plant Sterols, Dietary Fibre (figs)',
+    benefits: 'Provides cool shade and high oxygen; bark decoction is used in Ayurveda for gum health and managing mild diarrhoea; supports hundreds of bird and insect species.',
+    sideEffects: 'Milky white latex sap can irritate sensitive skin or eyes; raw latex should not be consumed without expert guidance; consult a doctor before using bark extracts with diabetes medicines.',
+    offlineSummary: 'The Banyan tree grows aerial roots from its branches that anchor into soil and thicken into woody trunks, allowing a single tree to cover acres.',
     family: 'Moraceae',
     genus: 'Ficus',
     order: 'Rosales',
@@ -895,26 +1387,34 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Sacred Fig (Peepal)',
     scientificName: 'Ficus religiosa',
     subtitle: 'Long-lived fig tree with heart-shaped drip-tip leaves',
+    category: 'tree',
+    isMedicinal: true,
     region: 'India, Nepal & Southeast Asia',
     height: '20–30 m',
     lifespan: '900–1,500+ years',
-    uses: 'Air purification, bird food, shade, medicinal bark',
-    offlineSummary:
-        'Peepal is a large semi-evergreen tree recognized by its heart-shaped leaves with elongated tips. It provides figs year-round for birds and wildlife.',
+    uses: 'Air purification, bird food, shade, traditional bark remedies',
+    nutrition: 'Tannins, Phenols, Calcium, Potassium, Phytosterols',
+    benefits: 'Excellent urban shade and air-quality support; bark and leaf extracts are traditionally used for wound care, digestion, and respiratory comfort.',
+    sideEffects: 'Sap may trigger mild skin allergies in latex-sensitive people; excess unguided herbal consumption may cause stomach upset or interact with blood-sugar medications.',
+    offlineSummary: 'Peepal is a large semi-evergreen tree recognized by its heart-shaped leaves with elongated tips. It provides figs year-round for birds and wildlife.',
     family: 'Moraceae',
     genus: 'Ficus',
     order: 'Rosales',
   ),
   TreeItem(
-    title: 'Mango',
+    title: 'Mango Tree',
     scientificName: 'Mangifera indica',
     subtitle: 'Large tropical fruit tree cultivated across warm climates',
+    category: 'tree',
+    isMedicinal: false,
     region: 'South Asia (India & Myanmar)',
     height: '15–35 m',
     lifespan: '100–300 years',
-    uses: 'Edible fruit, timber, shade, culinary leaves',
-    offlineSummary:
-        'Mango is one of the most cultivated tropical fruit trees in the world, with dense evergreen foliage and sweet fruits rich in vitamins A and C.',
+    uses: 'Edible sweet fruit, timber, shade, tender culinary & ceremonial leaves',
+    nutrition: 'Vitamin C, Vitamin A, Folate, Mangiferin, Potassium',
+    benefits: 'Fruits boost immunity, vision, and digestion; young mango leaf tea is rich in mangiferin antioxidants that support metabolic health.',
+    sideEffects: 'Sap from mango stems and skin contains urushiol, which can cause contact dermatitis (skin rash); high natural sugar in ripe fruits requires portion control for diabetics.',
+    offlineSummary: 'Mango is one of the most cultivated tropical fruit trees in the world, producing dense evergreen shade and vitamin-rich golden fruits.',
     family: 'Anacardiaceae',
     genus: 'Mangifera',
     order: 'Sapindales',
@@ -923,12 +1423,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Teak (Sagwan)',
     scientificName: 'Tectona grandis',
     subtitle: 'Tropical hardwood prized for water-resistant golden timber',
+    category: 'tree',
+    isMedicinal: false,
     region: 'India, Myanmar, Thailand & Laos',
     height: '30–40 m',
     lifespan: '100–200 years',
-    uses: 'Shipbuilding, luxury furniture, exterior construction',
-    offlineSummary:
-        'Teak is a large deciduous hardwood whose natural oils and silica make its timber naturally resistant to rot, termites, and weather.',
+    uses: 'Shipbuilding, luxury furniture, exterior construction, agroforestry',
+    nutrition: 'Tectoquinone, Natural Silica, Oleoresins (timber compounds)',
+    benefits: 'Extremely durable, termite-resistant sustainable wood; strong long-term carbon sequestration in plantations; leaves used traditionally as natural food wraps and dyes.',
+    sideEffects: 'Wood dust during carpentry can cause skin irritation, eye redness, or respiratory allergies (wear a mask while sanding); not an edible plant.',
+    offlineSummary: 'Teak is a large deciduous hardwood whose natural oils and silica make its timber naturally resistant to rot, termites, and harsh weather.',
     family: 'Lamiaceae',
     genus: 'Tectona',
     order: 'Lamiales',
@@ -937,12 +1441,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Indian Sandalwood (Chandan)',
     scientificName: 'Santalum album',
     subtitle: 'Aromatic tree famous for fragrant heartwood oil',
+    category: 'tree',
+    isMedicinal: true,
     region: 'Southern India & Indonesia',
     height: '4–10 m',
     lifespan: '80–100 years',
-    uses: 'Perfumery, essential oil, carving, skincare',
-    offlineSummary:
-        'Indian Sandalwood is a small evergreen tree that develops prized aromatic heartwood rich in santalol.',
+    uses: 'Perfumery, essential oil, carving, cooling skincare paste',
+    nutrition: 'Alpha-Santalol, Beta-Santalol, Essential Oils',
+    benefits: 'Cooling paste soothes sunburn, acne, and prickly heat; calming natural aroma reduces stress and promotes better sleep; mild antiseptic skin properties.',
+    sideEffects: 'Pure sandalwood essential oil must always be diluted before skin application to prevent allergic rash; avoid internal ingestion; tree harvesting is strictly regulated in India.',
+    offlineSummary: 'Indian Sandalwood is a small evergreen root-hemiparasitic tree that develops prized aromatic heartwood rich in alpha- and beta-santalol.',
     family: 'Santalaceae',
     genus: 'Santalum',
     order: 'Santalales',
@@ -951,12 +1459,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Jamun (Black Plum)',
     scientificName: 'Syzygium cumini',
     subtitle: 'Evergreen tropical tree bearing tangy purple-black berries',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Indian Subcontinent & Southeast Asia',
     height: '15–30 m',
     lifespan: '100+ years',
-    uses: 'Edible fruit, herbal care, durable water-resistant timber',
-    offlineSummary:
-        'Jamun is a fast-growing evergreen tree with glossy leaves and dark purple berries rich in antioxidants.',
+    uses: 'Edible berries, seed powder for blood sugar, durable water-resistant timber',
+    nutrition: 'Anthocyanins, Vitamin C, Iron, Potassium, Jamboline',
+    benefits: 'Low glycaemic index makes fruit and seed powder helpful for blood sugar management; improves haemoglobin levels and gut digestion; protects heart health.',
+    sideEffects: 'Eating too much on an empty stomach may cause acidity or throat irritation; combining heavy seed powder with diabetes drugs can cause low blood sugar (hypoglycaemia).',
+    offlineSummary: 'Jamun is a fast-growing evergreen tree with glossy leaves and astringent purple berries packed with anthocyanins.',
     family: 'Myrtaceae',
     genus: 'Syzygium',
     order: 'Myrtales',
@@ -965,12 +1477,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Tamarind (Imli)',
     scientificName: 'Tamarindus indica',
     subtitle: 'Spreading tree producing sweet-tangy brown pods',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Tropical Africa & India',
     height: '12–24 m',
     lifespan: '150–200 years',
-    uses: 'Culinary pulp, shade avenues, hardwood timber',
-    offlineSummary:
-        'Tamarind is a wind-resistant tree with feathery pinnate leaves and tangy brown pods used in cuisines worldwide.',
+    uses: 'Culinary pulp, digestive drinks, shade avenues, hardwood timber',
+    nutrition: 'Magnesium, Potassium, Iron, Vitamin B1, Tartaric Acid, Fibre',
+    benefits: 'Supports smooth digestion and acts as a gentle natural laxative; rich in antioxidants that support heart health and help regulate cholesterol.',
+    sideEffects: 'High acidity can wear down tooth enamel or worsen acid reflux; excessive intake may interact with blood-thinning medicines like aspirin or cause loose stools.',
+    offlineSummary: 'Tamarind is a wind-resistant tree with feathery pinnate leaves and tangy brown pods rich in tartaric acid and polyphenols.',
     family: 'Fabaceae',
     genus: 'Tamarindus',
     order: 'Fabales',
@@ -979,12 +1495,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Gulmohar (Flame Tree)',
     scientificName: 'Delonix regia',
     subtitle: 'Ornamental umbrella-shaped tree with fiery scarlet flowers',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Madagascar (widely grown in India)',
     height: '10–15 m',
     lifespan: '40–60 years',
-    uses: 'Ornamental avenues, wide summer shade',
-    offlineSummary:
-        'Gulmohar is famous for its vibrant red-orange blossoms that burst forth in summer above fern-like foliage.',
+    uses: 'Ornamental avenues, wide summer shade, urban cooling',
+    nutrition: 'Carotenoids, Flavonoids (flowers), Ornamental Shade',
+    benefits: 'Provides wide cooling canopy during scorching Indian summers; attracts pollinators and birds; reduces urban heat-island temperatures.',
+    sideEffects: 'Shallow spreading roots can lift pavements or pipes if planted too close to buildings; pods and seeds are not meant for human consumption and can upset pets\' stomachs.',
+    offlineSummary: 'Gulmohar is famous for its vibrant red-orange blossoms that burst forth in summer above feathery fern-like foliage.',
     family: 'Fabaceae',
     genus: 'Delonix',
     order: 'Fabales',
@@ -992,27 +1512,107 @@ const List<TreeItem> _curatedOfflineTrees = [
   TreeItem(
     title: 'Moringa (Drumstick Tree)',
     scientificName: 'Moringa oleifera',
-    subtitle: 'Fast-growing nutrient-rich tree with edible pods and leaves',
+    subtitle: 'Fast-growing nutrient-rich miracle tree with edible pods and leaves',
+    category: 'tree',
+    isMedicinal: true,
     region: 'Northern India (Himalayan foothills)',
     height: '8–12 m',
     lifespan: '20–40 years',
-    uses: 'Nutritious vegetables, leaf powder, water-purifying seeds',
-    offlineSummary:
-        'Moringa thrives in warm soils and produces vitamin-dense leaves and long green drumsticks widely used in cooking.',
+    uses: 'Nutritious drumsticks, leaf powder, cooking oil, water-purifying seeds',
+    nutrition: 'Vitamin C, Vitamin A, Calcium, Iron, Plant Protein, Potassium',
+    benefits: 'Fights anaemia and nutritional deficiencies; strengthens bones and immunity; anti-inflammatory compounds support joint and blood sugar health.',
+    sideEffects: 'Avoid moringa root and bark during pregnancy (can trigger uterine contractions); very high doses of leaf powder may cause mild digestive upset or lower blood pressure.',
+    offlineSummary: 'Moringa thrives in warm soils and produces vitamin-dense leaves and long green drumsticks widely used in Indian sambar and curries.',
     family: 'Moringaceae',
     genus: 'Moringa',
     order: 'Brassicales',
   ),
   TreeItem(
+    title: 'Amla (Indian Gooseberry)',
+    scientificName: 'Phyllanthus emblica',
+    subtitle: 'Deciduous tree bearing tangy green superfruit rich in Vitamin C',
+    category: 'tree',
+    isMedicinal: true,
+    region: 'India & South Asia',
+    height: '8–18 m',
+    lifespan: '60–100 years',
+    uses: 'Chyawanprash, pickles, hair oil, fresh juice, Triphala',
+    nutrition: 'Vitamin C (very high), Tannins, Polyphenols, Fibre, Chromium',
+    benefits: 'Powerfully boosts immunity, skin glow, and hair strength; improves iron absorption, digestion, and liver health; helps balance cholesterol.',
+    sideEffects: 'High acidity may aggravate severe hyperacidity or sensitive teeth; people with low blood sugar or bleeding disorders should limit concentrated extracts.',
+    offlineSummary: 'Amla is a cornerstone of Indian nutrition and Ayurveda, producing translucent green fruits packed with heat-stable Vitamin C and tannins.',
+    family: 'Phyllanthaceae',
+    genus: 'Phyllanthus',
+    order: 'Malpighiales',
+  ),
+  TreeItem(
+    title: 'Bael (Wood Apple)',
+    scientificName: 'Aegle marmelos',
+    subtitle: 'Thorny sacred tree yielding aromatic hard-shelled summer fruit',
+    category: 'tree',
+    isMedicinal: true,
+    region: 'India, Nepal & Sri Lanka',
+    height: '10–15 m',
+    lifespan: '100+ years',
+    uses: 'Summer sharbat, gut remedies, murabba, sacred leaves',
+    nutrition: 'Beta-Carotene, Vitamin C, Tannins, Fibre, Potassium',
+    benefits: 'Cools the body in extreme summer heat; relieves constipation (ripe fruit) and helps control diarrhoea/dysentery (unripe pulp); protects stomach lining.',
+    sideEffects: 'Overeating ripe bael can cause heaviness or bloating; unripe fruit has high tannins that may worsen constipation; avoid heavy medicinal doses during pregnancy.',
+    offlineSummary: 'Bael produces sweet, fragrant golden pulp inside a hard woody shell, prized across India for cooling the body and healing stomach ailments.',
+    family: 'Rutaceae',
+    genus: 'Aegle',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Ashoka Tree',
+    scientificName: 'Saraca asoca',
+    subtitle: 'Evergreen rainforest tree with fragrant orange-red flower clusters',
+    category: 'tree',
+    isMedicinal: true,
+    region: 'India, Sri Lanka & Myanmar',
+    height: '7–10 m',
+    lifespan: '80–120 years',
+    uses: 'Traditional women\'s health bark remedies, ornamental gardens',
+    nutrition: 'Tannins, Flavonoids, Glycosides, Catechins',
+    benefits: 'Bark extracts are traditionally valued in Ayurveda for menstrual comfort and skin health; creates cool, fragrant shade in parks.',
+    sideEffects: 'Self-medicating with bark extracts during pregnancy or with hormonal conditions is unsafe; always consult a qualified doctor before therapeutic use.',
+    offlineSummary: 'True Sita Ashoka is an evergreen shade tree celebrated for its fragrant spring blossoms and traditional bark extracts.',
+    family: 'Fabaceae',
+    genus: 'Saraca',
+    order: 'Fabales',
+  ),
+  TreeItem(
+    title: 'Eucalyptus (Nilgiri)',
+    scientificName: 'Eucalyptus globulus',
+    subtitle: 'Fast-growing aromatic evergreen tree with oil-rich leaves',
+    category: 'tree',
+    isMedicinal: true,
+    region: 'Australia (widely planted in India)',
+    height: '30–55 m',
+    lifespan: '100–250 years',
+    uses: 'Steam inhalation oil, pain balms, paper pulp, timber',
+    nutrition: 'Eucalyptol (1,8-Cineole), Terpenes, Tannins',
+    benefits: 'Steam inhalation clears nasal congestion, sinus pressure, and cough; diluted oil soothes sore muscles and acts as a natural insect repellent.',
+    sideEffects: 'Eucalyptus oil is TOXIC if swallowed — keep strictly away from children; never apply undiluted oil to the face of infants; monoculture plantations can deplete local groundwater.',
+    offlineSummary: 'Eucalyptus trees grow tall rapidly and produce leaves rich in cineole (eucalyptol), widely used for cold relief and decongestant balms.',
+    family: 'Myrtaceae',
+    genus: 'Eucalyptus',
+    order: 'Myrtales',
+  ),
+  TreeItem(
     title: 'Deodar Cedar',
     scientificName: 'Cedrus deodara',
     subtitle: 'Majestic Himalayan evergreen conifer with drooping branch tips',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Western Himalayas',
     height: '40–50 m',
     lifespan: '600–1,000 years',
-    uses: 'Aromatic rot-resistant timber, essential oil',
-    offlineSummary:
-        'Deodar means timber of the gods in Sanskrit. Its blue-green needle clusters dominate temperate Himalayan slopes.',
+    uses: 'Aromatic rot-resistant timber, cedarwood essential oil',
+    nutrition: 'Himachalol, Cedarwood Essential Oil, Natural Resins',
+    benefits: 'Provides durable aromatic timber that repels moths and insects; cedarwood aroma aids relaxation and scalp care when diluted.',
+    sideEffects: 'Concentrated cedarwood oil can irritate sensitive skin if undiluted and must never be ingested; avoid essential oil use during pregnancy.',
+    offlineSummary: 'Deodar means timber of the gods in Sanskrit. Its blue-green needle clusters dominate temperate Himalayan mountain slopes.',
     family: 'Pinaceae',
     genus: 'Cedrus',
     order: 'Pinales',
@@ -1021,12 +1621,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Giant Sequoia',
     scientificName: 'Sequoiadendron giganteum',
     subtitle: 'World\'s most massive single-stem tree by volume',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Sierra Nevada, California, USA',
     height: '50–85 m',
     lifespan: '2,000–3,200+ years',
-    uses: 'Forest conservation, carbon storage',
-    offlineSummary:
-        'Giant Sequoias have thick fire-resistant reddish bark and cones that open after forest fires to release seeds.',
+    uses: 'Forest conservation, massive carbon storage, biodiversity',
+    nutrition: 'Tannins (bark), Massive Biomass Carbon Storage',
+    benefits: 'Stores extraordinary amounts of carbon over millennia; fire-resistant bark protects ancient forest ecosystems and wildlife.',
+    sideEffects: 'Endangered species requiring strict conservation; unsuitable for small urban plots due to colossal root and trunk size.',
+    offlineSummary: 'Giant Sequoias have thick fire-resistant reddish bark and cones that open after forest fires to release seeds.',
     family: 'Cupressaceae',
     genus: 'Sequoiadendron',
     order: 'Pinales',
@@ -1035,12 +1639,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Coast Redwood',
     scientificName: 'Sequoia sempervirens',
     subtitle: 'Tallest living tree species on Earth, over 115 metres tall',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Pacific Coast of North America',
     height: '80–115+ m',
     lifespan: '1,200–2,200+ years',
-    uses: 'Canopy biodiversity, sustainable redwood timber',
-    offlineSummary:
-        'Coast Redwoods absorb coastal fog directly through their needles, growing taller than any other living tree.',
+    uses: 'Canopy biodiversity, fog-water capture, sustainable timber',
+    nutrition: 'Tannins, Natural Rot-Resistant Heartwood',
+    benefits: 'Captures fog moisture to feed forest streams during dry summers; supports rare canopy ecosystems and long-term carbon capture.',
+    sideEffects: 'Redwood sawdust can trigger respiratory irritation or asthma flare-ups in woodworkers; requires cool humid coastal climate to thrive.',
+    offlineSummary: 'Coast Redwoods absorb coastal fog directly through their needles, growing taller than any other living organism.',
     family: 'Cupressaceae',
     genus: 'Sequoia',
     order: 'Pinales',
@@ -1049,12 +1657,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'African Baobab',
     scientificName: 'Adansonia digitata',
     subtitle: 'Iconic water-storing tree with a massive bottle-shaped trunk',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Sub-Saharan Africa',
     height: '15–25 m',
     lifespan: '1,000–2,500+ years',
-    uses: 'Fruit pulp, bark fibre, water storage, wildlife shelter',
-    offlineSummary:
-        'Known as the Tree of Life, the African Baobab stores thousands of litres of water inside its trunk to survive droughts.',
+    uses: 'Nutrient-dense fruit pulp, bark fibre, water storage, wildlife shelter',
+    nutrition: 'Vitamin C (6x orange), Calcium, Potassium, Prebiotic Fibre',
+    benefits: 'Baobab fruit powder boosts immunity, gut microbiome health, and steady energy release; leaves are eaten as nutritious greens.',
+    sideEffects: 'Very high fibre in baobab powder can cause gas or bloating if introduced suddenly; people with potassium-restricted kidney diets should moderate intake.',
+    offlineSummary: 'Known as the Tree of Life, the African Baobab stores thousands of litres of water inside its trunk to survive harsh droughts.',
     family: 'Malvaceae',
     genus: 'Adansonia',
     order: 'Malvales',
@@ -1063,12 +1675,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'English Oak',
     scientificName: 'Quercus robur',
     subtitle: 'Classic deciduous hardwood supporting rich woodland biodiversity',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Europe & Western Asia',
     height: '20–40 m',
     lifespan: '500–1,000 years',
-    uses: 'Structural timber, barrels, wildlife acorns',
-    offlineSummary:
-        'English Oak is known for its lobed leaves and acorns; a single mature oak supports over 2,000 species.',
+    uses: 'Structural timber, barrels, wildlife acorns, woodland shade',
+    nutrition: 'Tannins (bark & acorns), Durable Hardwood',
+    benefits: 'Supports vast biodiversity and soil stability; oak bark tea is used externally in traditional herbalism for minor skin soothing.',
+    sideEffects: 'Raw acorns and oak leaves contain high tannins that are toxic to humans, dogs, horses, and cattle unless properly leached; oak pollen triggers spring hay fever.',
+    offlineSummary: 'English Oak is known for its lobed leaves and acorns; a single mature oak tree supports over 2,000 wildlife species.',
     family: 'Fagaceae',
     genus: 'Quercus',
     order: 'Fagales',
@@ -1077,12 +1693,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Japanese Maple',
     scientificName: 'Acer palmatum',
     subtitle: 'Ornamental palmate-leaved tree famous for fiery autumn colours',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Japan, Korea & Eastern China',
     height: '6–10 m',
     lifespan: '100+ years',
-    uses: 'Landscaping, bonsai art, ornamental gardens',
-    offlineSummary:
-        'Japanese Maple displays star-shaped leaves that turn scarlet, crimson, and gold each autumn.',
+    uses: 'Landscaping, bonsai art, tranquil shade gardens',
+    nutrition: 'Anthocyanins (red leaf pigments), Ornamental Value',
+    benefits: 'Ideal compact shade tree for courtyards and bonsai; reduces stress and enhances garden beauty without invasive roots.',
+    sideEffects: 'Leaves can scorch in intense hot Indian summer sun without afternoon shade; wilted red maple species leaves can be harmful to grazing horses.',
+    offlineSummary: 'Japanese Maple displays delicate star-shaped leaves that transform into scarlet, crimson, and gold every autumn.',
     family: 'Sapindaceae',
     genus: 'Acer',
     order: 'Sapindales',
@@ -1091,12 +1711,16 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Cherry Blossom (Sakura)',
     scientificName: 'Prunus serrulata',
     subtitle: 'Ornamental flowering cherry renowned for pink spring blooms',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Japan, Korea & China',
     height: '8–12 m',
     lifespan: '30–60 years',
-    uses: 'Ornamental parks, cultural festivals, pollinator nectar',
-    offlineSummary:
-        'Sakura trees bloom in early spring with clusters of delicate pink and white blossoms.',
+    uses: 'Ornamental parks, cultural festivals, pollinator nectar, pickled petals',
+    nutrition: 'Antioxidants (petals), Pollinator Nectar',
+    benefits: 'Supports early-spring bees and pollinators; culinary pickled sakura petals are used lightly in teas and desserts for antioxidants.',
+    sideEffects: 'Cherry tree twigs, bark, leaves, and fruit pits contain cyanogenic glycosides (release cyanide if crushed/eaten) — keep seeds and wilted leaves away from kids and pets.',
+    offlineSummary: 'Sakura trees burst into clouds of pink and white spring blossoms before their leaves fully emerge.',
     family: 'Rosaceae',
     genus: 'Prunus',
     order: 'Rosales',
@@ -1105,15 +1729,1459 @@ const List<TreeItem> _curatedOfflineTrees = [
     title: 'Coconut Palm',
     scientificName: 'Cocos nucifera',
     subtitle: 'Coastal tropical palm providing water, food, oil, and coir fibre',
+    category: 'tree',
+    isMedicinal: false,
     region: 'Tropical Coastlines Worldwide',
     height: '15–30 m',
     lifespan: '60–80 years',
-    uses: 'Coconut water, copra oil, coir rope, thatching',
-    offlineSummary:
-        'Known as Kalpavriksha in India, every part of the Coconut Palm is useful and its buoyant nuts spread across oceans.',
+    uses: 'Coconut water, cooking oil, edible flesh, coir rope, thatching',
+    nutrition: 'Electrolytes (Potassium, Magnesium), MCT Healthy Fats, Fibre, Manganese',
+    benefits: 'Tender coconut water rapidly rehydrates and balances electrolytes; virgin coconut oil nourishes skin and hair; flesh supports sustained energy.',
+    sideEffects: 'Coconut oil and mature flesh are high in saturated fat and calories — overconsumption can raise LDL cholesterol; people with kidney disease should monitor high potassium in coconut water.',
+    offlineSummary: 'Known as Kalpavriksha in India, every part of the Coconut Palm is useful and its buoyant nuts disperse across oceans.',
     family: 'Arecaceae',
     genus: 'Cocos',
     order: 'Arecales',
+  ),
+  TreeItem(
+    title: 'Apple',
+    scientificName: 'Malus domestica',
+    subtitle: 'Crisp, fibre-rich temperate fruit enjoyed worldwide',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Central Asia (grown worldwide)',
+    height: '3–10 m tree',
+    lifespan: '50–100 years',
+    uses: 'Fresh snack, juice, pies, cider, apple cider vinegar',
+    nutrition: '52 kcal/100g • Vitamin C, Potassium, Pectin Fibre, Quercetin',
+    benefits: 'Supports heart health and lowers LDL cholesterol; pectin feeds healthy gut bacteria; promotes steady blood sugar and weight management.',
+    sideEffects: 'Apple seeds contain amygdalin (avoid chewing many seeds); high FODMAPs (fructose & sorbitol) can cause bloating in IBS; wash peels thoroughly to remove wax/pesticides.',
+    offlineSummary: 'Apples are among the most widely cultivated fruits on Earth, packed with soluble pectin fibre and quercetin antioxidants in the peel.',
+    family: 'Rosaceae',
+    genus: 'Malus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Banana',
+    scientificName: 'Musa acuminata',
+    subtitle: 'Creamy tropical energy fruit rich in potassium and vitamin B6',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southeast Asia & India',
+    height: '2–6 m herb',
+    lifespan: '1–2 years per stem',
+    uses: 'Instant energy snack, smoothies, chips, curries (raw banana)',
+    nutrition: '89 kcal/100g • Potassium (358 mg), Vitamin B6, Vitamin C, Magnesium, Fibre',
+    benefits: 'Prevents muscle cramps and supports healthy blood pressure; gentle on the stomach during acidity or diarrhoea; gives quick pre-workout energy.',
+    sideEffects: 'Very ripe bananas are higher in natural sugar (diabetics should eat smaller or slightly green ones); excess intake may cause constipation or excess potassium in kidney disease.',
+    offlineSummary: 'Bananas are one of the most affordable and nutritious staple fruits globally, providing quick natural carbohydrates and muscle-friendly electrolytes.',
+    family: 'Musaceae',
+    genus: 'Musa',
+    order: 'Zingiberales',
+  ),
+  TreeItem(
+    title: 'Mango (Fruit)',
+    scientificName: 'Mangifera indica',
+    subtitle: 'King of Fruits — juicy, sweet tropical stone fruit',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'India & South Asia',
+    height: '15–35 m tree',
+    lifespan: '100–300 years',
+    uses: 'Fresh slices, aamras, shakes, raw mango panna, pickles, chutneys',
+    nutrition: '60 kcal/100g • Vitamin C (36 mg), Vitamin A, Folate, Digestive Enzymes (Amylases)',
+    benefits: 'Boosts immunity, eye vision, and glowing skin; natural enzymes help break down food and improve digestion; rich in heart-protective antioxidants.',
+    sideEffects: 'High natural sugar and calories when eaten in large quantities (watch portion size in diabetes/weight loss); stem sap near skin can cause lip/mouth allergy in sensitive people.',
+    offlineSummary: 'India grows over 1,000 varieties of mango including Alphonso, Kesar, Dasheri, and Langra, celebrated for unmatched aroma and beta-carotene.',
+    family: 'Anacardiaceae',
+    genus: 'Mangifera',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Orange',
+    scientificName: 'Citrus sinensis',
+    subtitle: 'Juicy citrus fruit famous for immune-boosting Vitamin C',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southern China & Northeast India',
+    height: '6–10 m tree',
+    lifespan: '50–80 years',
+    uses: 'Fresh segments, juice, marmalade, zest flavouring',
+    nutrition: '47 kcal/100g • Vitamin C (53 mg), Folate, Potassium, Thiamine, Fibre',
+    benefits: 'Strengthens immune defence and collagen for youthful skin; improves plant-iron absorption; flavonoids support healthy blood vessels.',
+    sideEffects: 'Citric acid can trigger heartburn/acid reflux and erode tooth enamel if consumed excessively; orange juice spikes sugar faster than eating the whole fibrous fruit.',
+    offlineSummary: 'Oranges are global citrus staples loaded with Vitamin C, hesperidin flavonoids, and hydrating natural juice.',
+    family: 'Rutaceae',
+    genus: 'Citrus',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Papaya',
+    scientificName: 'Carica papaya',
+    subtitle: 'Soft orange tropical fruit containing protein-digesting papain enzyme',
+    category: 'fruit',
+    isMedicinal: true,
+    region: 'Central America (widely grown in India)',
+    height: '3–8 m plant',
+    lifespan: '4–8 years',
+    uses: 'Ripe breakfast fruit, raw papaya salads & curries, meat tenderiser',
+    nutrition: '43 kcal/100g • Vitamin C (61 mg), Vitamin A, Folate, Papain Enzyme, Potassium',
+    benefits: 'Relieves constipation and bloating rapidly via papain; boosts eye health and skin radiance; anti-inflammatory antioxidants support heart wellness.',
+    sideEffects: 'Unripe/semi-ripe papaya contains high latex that can trigger uterine contractions — STRICTLY avoid raw papaya during pregnancy; excess intake may cause loose stools or latex allergy.',
+    offlineSummary: 'Papaya is a year-round tropical fruit cherished for easing digestion, brightening skin, and delivering high Vitamin A and C.',
+    family: 'Caricaceae',
+    genus: 'Carica',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Pomegranate (Anar)',
+    scientificName: 'Punica granatum',
+    subtitle: 'Ruby-red seeded fruit packed with potent punicalagin antioxidants',
+    category: 'fruit',
+    isMedicinal: true,
+    region: 'Iran to Northern India',
+    height: '5–8 m shrub/tree',
+    lifespan: '50–100+ years',
+    uses: 'Fresh arils, juice, raita, salads, dried anardana spice',
+    nutrition: '83 kcal/100g • Vitamin C, Vitamin K, Folate, Potassium, Punicalagins, Fibre',
+    benefits: 'Helps improve haemoglobin and blood circulation; lowers blood pressure and inflammation; supports joint comfort and memory.',
+    sideEffects: 'May interact with blood-thinning and blood-pressure medications (similar to grapefruit); people with low blood pressure or sensitive digestion should avoid excess juice.',
+    offlineSummary: 'Pomegranates hold jewel-like arils with antioxidant power higher than green tea, prized for heart, blood, and memory health.',
+    family: 'Lythraceae',
+    genus: 'Punica',
+    order: 'Myrtales',
+  ),
+  TreeItem(
+    title: 'Grapes',
+    scientificName: 'Vitis vinifera',
+    subtitle: 'Sweet clustered berries rich in heart-healthy resveratrol',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Mediterranean & Central Asia',
+    height: 'Woody vine',
+    lifespan: '30–100 years',
+    uses: 'Fresh snack, raisins (kishmish), juice, vinegar',
+    nutrition: '69 kcal/100g • Vitamin K, Vitamin C, Resveratrol, Potassium, Copper',
+    benefits: 'Protects heart arteries and slows cellular ageing; hydrates the body and supports eye health (lutein & zeaxanthin); boosts brain blood flow.',
+    sideEffects: 'High natural sugar when overeaten (especially raisins); whole grapes are a choking hazard for toddlers (always cut lengthwise); wash very well to remove surface pesticide residue; TOXIC to dogs.',
+    offlineSummary: 'Green, red, and black grapes offer crisp hydration along with polyphenols concentrated especially in darker grape skins.',
+    family: 'Vitaceae',
+    genus: 'Vitis',
+    order: 'Vitales',
+  ),
+  TreeItem(
+    title: 'Watermelon (Tarbooz)',
+    scientificName: 'Citrullus lanatus',
+    subtitle: 'Ultra-hydrating 92% water summer melon rich in lycopene',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Northeast Africa (grown worldwide)',
+    height: 'Trailing vine',
+    lifespan: 'Annual',
+    uses: 'Chilled summer slices, fresh juice, salads, roasted seeds',
+    nutrition: '30 kcal/100g • 92% Water, Lycopene, Vitamin A, Vitamin C, L-Citrulline',
+    benefits: 'Prevents summer dehydration and heatstroke; L-citrulline eases post-exercise muscle soreness; lycopene supports heart and skin protection.',
+    sideEffects: 'High glycaemic index means diabetics should keep portions small; eating too much at once can cause bloating, gas (high FODMAP), or frequent urination at night.',
+    offlineSummary: 'Watermelon is nature\'s ultimate summer coolant, combining refreshing water, electrolytes, lycopene, and L-citrulline.',
+    family: 'Cucurbitaceae',
+    genus: 'Citrullus',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Guava (Amrood)',
+    scientificName: 'Psidium guajava',
+    subtitle: 'Aromatic tropical fruit with 4x more Vitamin C than oranges',
+    category: 'fruit',
+    isMedicinal: true,
+    region: 'Central America (hugely popular in India)',
+    height: '3–8 m tree',
+    lifespan: '30–40 years',
+    uses: 'Fresh with chaat masala, juice, jam, guava leaf tea',
+    nutrition: '68 kcal/100g • Vitamin C (228 mg!), Dietary Fibre (5.4 g), Potassium, Folate',
+    benefits: 'Dramatically boosts immunity; low glycaemic index makes it one of the best fruits for diabetics; high fibre relieves constipation and aids weight loss.',
+    sideEffects: 'Hard seeds can aggravate sensitive stomachs or irritable bowel if not chewed well; eating too much unripe guava may cause mild constipation or throat scratchiness.',
+    offlineSummary: 'Guava is a powerhouse low-calorie fruit loaded with soluble fibre, lycopene (pink guava), and extraordinary Vitamin C.',
+    family: 'Myrtaceae',
+    genus: 'Psidium',
+    order: 'Myrtales',
+  ),
+  TreeItem(
+    title: 'Pineapple (Ananas)',
+    scientificName: 'Ananas comosus',
+    subtitle: 'Tangy tropical fruit containing anti-inflammatory bromelain enzyme',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'South America (grown in tropics)',
+    height: '1–1.5 m plant',
+    lifespan: '2–3 years',
+    uses: 'Fresh rings, juice, grilled dishes, smoothies',
+    nutrition: '50 kcal/100g • Vitamin C (48 mg), Manganese, Bromelain, Vitamin B6',
+    benefits: 'Helps digest heavy protein meals; reduces joint inflammation and sinus mucus; manganese strengthens bones and boosts metabolism.',
+    sideEffects: 'Bromelain and acidity can cause tongue tingling, mouth sores, or acid reflux; avoid excessive unripe pineapple in early pregnancy; may interact with blood thinners.',
+    offlineSummary: 'Pineapple is the only major dietary source of bromelain, a natural enzyme complex that aids protein digestion and reduces swelling.',
+    family: 'Bromeliaceae',
+    genus: 'Ananas',
+    order: 'Poales',
+  ),
+  TreeItem(
+    title: 'Strawberry',
+    scientificName: 'Fragaria × ananassa',
+    subtitle: 'Bright red fragrant berry low in sugar and high in antioxidants',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Europe & Americas (grown worldwide)',
+    height: 'Low perennial herb',
+    lifespan: '3–5 years',
+    uses: 'Fresh berries, smoothies, desserts, jams',
+    nutrition: '32 kcal/100g • Vitamin C (59 mg), Manganese, Folate, Anthocyanins, Fibre',
+    benefits: 'Supports glowing skin and collagen production; helps lower bad cholesterol and blood pressure; diabetic-friendly sweet treat.',
+    sideEffects: 'Common allergen (can trigger hives or mouth itching in sensitive people); often carries pesticide residues so wash thoroughly; oxalates may matter for kidney stone prone individuals.',
+    offlineSummary: 'Strawberries are low-calorie, low-glycaemic berries bursting with Vitamin C, anthocyanins, and ellagic acid.',
+    family: 'Rosaceae',
+    genus: 'Fragaria',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Blueberry',
+    scientificName: 'Vaccinium corymbosum',
+    subtitle: 'Brain-boosting deep blue superberry rich in anthocyanins',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'North America',
+    height: '1–4 m shrub',
+    lifespan: '20–40 years',
+    uses: 'Oatmeal topping, smoothies, snacks, baking',
+    nutrition: '57 kcal/100g • Vitamin K, Vitamin C, Manganese, Anthocyanins, Fibre',
+    benefits: 'Enhances memory, focus, and healthy brain ageing; lowers oxidative stress and blood pressure; improves insulin sensitivity.',
+    sideEffects: 'High Vitamin K can affect blood-thinning medicines like warfarin if eaten in huge fluctuating amounts; overeating can cause mild gas due to fibre.',
+    offlineSummary: 'Blueberries are celebrated globally as one of the highest-antioxidant foods, protecting neurons and blood vessels from oxidative stress.',
+    family: 'Ericaceae',
+    genus: 'Vaccinium',
+    order: 'Ericales',
+  ),
+  TreeItem(
+    title: 'Avocado',
+    scientificName: 'Persea americana',
+    subtitle: 'Creamy nutrient-dense fruit packed with heart-healthy monounsaturated fats',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Mexico & Central America',
+    height: '10–20 m tree',
+    lifespan: '50–100 years',
+    uses: 'Toast, guacamole, salads, smoothies, cold-pressed oil',
+    nutrition: '160 kcal/100g • Healthy Fats (15 g), Potassium (485 mg), Fibre (7 g), Folate, Vitamin E',
+    benefits: 'Raises good HDL cholesterol and protects the heart; helps absorb fat-soluble vitamins from salads; keeps you full longer for weight control; nourishes skin and eyes.',
+    sideEffects: 'Calorie-dense (limit to half a fruit daily if cutting calories); people with latex allergy may experience cross-allergy; high FODMAP polyols can trigger bloating in IBS.',
+    offlineSummary: 'Unlike sweet fruits, avocado is rich in oleic acid (same healthy fat as olive oil), potassium, and fat-soluble vitamins.',
+    family: 'Lauraceae',
+    genus: 'Persea',
+    order: 'Laurales',
+  ),
+  TreeItem(
+    title: 'Kiwi',
+    scientificName: 'Actinidia deliciosa',
+    subtitle: 'Tangy emerald-green fruit rich in Vitamin C and sleep-friendly serotonin',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'China & New Zealand',
+    height: 'Woody vine',
+    lifespan: '30–50 years',
+    uses: 'Fresh scoop, fruit bowls, smoothies, salads',
+    nutrition: '61 kcal/100g • Vitamin C (93 mg), Vitamin K, Vitamin E, Potassium, Actinidin',
+    benefits: 'Boosts immunity and platelet health; eating 1–2 kiwis before bed can improve sleep quality; relieves chronic constipation naturally.',
+    sideEffects: 'Frequently triggers oral allergy syndrome (itchy mouth/lips) in people allergic to latex or birch pollen; oxalates and acidity may bother sensitive mouths or kidney stone patients.',
+    offlineSummary: 'Kiwi delivers more Vitamin C per gram than oranges along with actinidin, an enzyme that gently eases digestion and constipation.',
+    family: 'Actinidiaceae',
+    genus: 'Actinidia',
+    order: 'Ericales',
+  ),
+  TreeItem(
+    title: 'Dragon Fruit (Kamalam)',
+    scientificName: 'Selenicereus undatus',
+    subtitle: 'Vibrant pink cactus fruit with speckled white or magenta flesh',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Central America (now widely farmed in India)',
+    height: 'Climbing cactus',
+    lifespan: '20–30 years',
+    uses: 'Fresh cubes, smoothies, colourful salads',
+    nutrition: '50 kcal/100g • Magnesium, Iron, Vitamin C, Prebiotic Fibre, Betalains',
+    benefits: 'Feeds beneficial gut bacteria and eases constipation; supports healthy haemoglobin and immunity; very hydrating with low sugar load.',
+    sideEffects: 'Eating red-fleshed dragon fruit can harmlessly turn urine or stool pinkish-red (do not panic); excess fibre may cause mild bloating; rare allergic reactions possible.',
+    offlineSummary: 'Dragon fruit is a refreshing low-calorie superfruit rich in prebiotic oligosaccharides, magnesium, and betalain antioxidants.',
+    family: 'Cactaceae',
+    genus: 'Selenicereus',
+    order: 'Caryophyllales',
+  ),
+  TreeItem(
+    title: 'Lychee (Litchi)',
+    scientificName: 'Litchi chinensis',
+    subtitle: 'Translucent sweet-floral summer fruit with bumpy red skin',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southern China & Northern India (Bihar)',
+    height: '10–15 m tree',
+    lifespan: '100+ years',
+    uses: 'Chilled summer fruit, juices, mocktails, desserts',
+    nutrition: '66 kcal/100g • Vitamin C (72 mg), Copper, Potassium, Polyphenols',
+    benefits: 'Refreshes and hydrates in summer heat; boosts immunity and collagen; supports healthy blood flow and energy.',
+    sideEffects: 'NEVER eat unripe lychees on an empty stomach (especially children) — contains hypoglycin A/MCPG toxins that can cause dangerous low blood sugar; high sugar for diabetics.',
+    offlineSummary: 'Lychee is a prized early-summer delicacy rich in Vitamin C, copper, and oligonol polyphenols for circulation.',
+    family: 'Sapindaceae',
+    genus: 'Litchi',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Jackfruit (Kathal)',
+    scientificName: 'Artocarpus heterophyllus',
+    subtitle: 'World\'s largest tree-borne fruit — sweet when ripe, meaty when raw',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Western Ghats of India',
+    height: '10–25 m tree',
+    lifespan: '60–100 years',
+    uses: 'Ripe sweet bulbs, raw jackfruit curry/biryani, roasted seeds, chips',
+    nutrition: '95 kcal/100g • Potassium, Vitamin C, Vitamin B6, Fibre, Plant Protein (seeds)',
+    benefits: 'Provides sustained energy, gut-friendly fibre, and immunity support; green jackfruit flour helps lower meal glycaemic load; seeds are rich in protein and iron.',
+    sideEffects: 'Ripe jackfruit is heavy to digest and high in sugar — overeating can cause bloating or raise blood sugar; sticky sap can irritate skin; birch-pollen/latex allergy cross-reaction possible.',
+    offlineSummary: 'Native to India, jackfruit is both a delicious tropical fruit when ripe and a popular plant-based meat alternative when young and green.',
+    family: 'Moraceae',
+    genus: 'Artocarpus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Fig (Anjeer)',
+    scientificName: 'Ficus carica',
+    subtitle: 'Honey-sweet pear-shaped fruit prized fresh and dried for bone & gut health',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Mediterranean & Western Asia',
+    height: '3–10 m tree',
+    lifespan: '50–100 years',
+    uses: 'Fresh snack, soaked dried anjeer, milkshakes, sweets',
+    nutrition: '74 kcal/100g fresh (249 dried) • Calcium, Potassium, Iron, Fibre, Vitamin K',
+    benefits: 'Soaked dried figs gently relieve constipation; calcium and potassium strengthen bones and help regulate blood pressure; supports iron levels.',
+    sideEffects: 'Dried figs are concentrated in sugar and calories (stick to 2–3 pieces daily); excess intake causes loose stools; sap from fresh fig stems/leaves can irritate skin.',
+    offlineSummary: 'Figs are ancient nutritional treasures packed with calcium, potassium, iron, and soluble fibre.',
+    family: 'Moraceae',
+    genus: 'Ficus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Dates (Khajoor)',
+    scientificName: 'Phoenix dactylifera',
+    subtitle: 'Naturally caramel-sweet desert palm fruit loaded with minerals',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Middle East & North Africa',
+    height: '15–25 m palm',
+    lifespan: '80–100+ years',
+    uses: 'Natural sweetener, winter energy snack, milkshakes, laddoos',
+    nutrition: '277 kcal/100g • Potassium (696 mg), Magnesium, Iron, Fibre (7 g), Copper',
+    benefits: 'Instantly boosts stamina and helps fight iron-deficiency fatigue; improves digestion; supports bone strength and brain function.',
+    sideEffects: 'Very high in natural sugars and calories — eating too many can spike blood sugar and cause weight gain (2–3 dates/day is ideal); sticky sugars can promote tooth decay if mouth isn\'t rinsed.',
+    offlineSummary: 'Dates deliver rapid wholesome energy, potassium, iron, and antioxidants without refined sugar.',
+    family: 'Arecaceae',
+    genus: 'Phoenix',
+    order: 'Arecales',
+  ),
+  TreeItem(
+    title: 'Peach (Aadoo)',
+    scientificName: 'Prunus persica',
+    subtitle: 'Velvety stone fruit with sweet fragrant yellow or white flesh',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Northwest China & Himalayan regions',
+    height: '4–8 m tree',
+    lifespan: '15–25 years',
+    uses: 'Fresh fruit, smoothies, grilled peaches, jams',
+    nutrition: '39 kcal/100g • Vitamin C, Vitamin A, Potassium, Fibre, Chlorogenic Acid',
+    benefits: 'Supports healthy eyesight and glowing skin; aids smooth digestion and hydration; helps calm mild inflammation.',
+    sideEffects: 'Peach pits contain amygdalin (never crack/eat the inner kernel); fuzzy skin can irritate people with stone-fruit/pollen allergies; high FODMAPs may trigger IBS bloating.',
+    offlineSummary: 'Peaches are refreshing summer stone fruits rich in beta-carotene, Vitamin C, and skin-protective antioxidants.',
+    family: 'Rosaceae',
+    genus: 'Prunus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Pear (Nashpati)',
+    scientificName: 'Pyrus communis',
+    subtitle: 'Crisp juicy pome fruit loaded with gentle gut-friendly fibre',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Europe & Temperate Asia',
+    height: '6–15 m tree',
+    lifespan: '50–100 years',
+    uses: 'Fresh fruit with skin, salads, poached desserts',
+    nutrition: '57 kcal/100g • Dietary Fibre (3.1 g), Vitamin C, Vitamin K, Copper, Potassium',
+    benefits: 'Relieves constipation and feeds good gut bacteria; low glycaemic index supports diabetes control; keeps you full for healthy weight management.',
+    sideEffects: 'High fructose and sorbitol content can cause gas, cramping, or diarrhoea in people with IBS or fructose sensitivity.',
+    offlineSummary: 'Pears are one of the highest-fibre everyday fruits, especially rich in pectin and anti-inflammatory flavonoids in the peel.',
+    family: 'Rosaceae',
+    genus: 'Pyrus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Plum (Aloobukhara)',
+    scientificName: 'Prunus domestica',
+    subtitle: 'Sweet-tart purple or red stone fruit (dried as prunes)',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Caucasus, Europe & Himalayas',
+    height: '5–10 m tree',
+    lifespan: '20–40 years',
+    uses: 'Fresh fruit, dried prunes, chutneys, juices',
+    nutrition: '46 kcal/100g • Vitamin C, Vitamin K, Potassium, Anthocyanins, Sorbitol',
+    benefits: 'Strongly relieves constipation (especially prunes); Vitamin K and boron protect bone density; lowers inflammation and supports heart health.',
+    sideEffects: 'Eating too many plums or prunes quickly triggers gas, stomach cramps, or diarrhoea due to natural sorbitol; avoid chewing the pit.',
+    offlineSummary: 'Plums and prunes are famous for bone protection, polyphenol antioxidants, and natural digestive regularity.',
+    family: 'Rosaceae',
+    genus: 'Prunus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Cherry',
+    scientificName: 'Prunus avium',
+    subtitle: 'Deep red summer stone fruit rich in natural sleep-supporting melatonin',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Europe & Western Asia (Kashmir & Himachal in India)',
+    height: '8–15 m tree',
+    lifespan: '30–60 years',
+    uses: 'Fresh berries, tart cherry juice, desserts',
+    nutrition: '63 kcal/100g • Anthocyanins, Melatonin, Vitamin C, Potassium, Fibre',
+    benefits: 'Reduces joint inflammation and gout flare-ups; speeds up post-workout muscle recovery; naturally improves sleep duration and quality.',
+    sideEffects: 'Never swallow or crush cherry pits (contain cyanogenic compounds); overeating can cause bloating or loose stools due to sorbitol.',
+    offlineSummary: 'Sweet and tart cherries are packed with anthocyanins and natural melatonin that soothe muscle pain and support restful sleep.',
+    family: 'Rosaceae',
+    genus: 'Prunus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Lemon (Nimbu)',
+    scientificName: 'Citrus limon',
+    subtitle: 'Zesty acidic citrus fruit used daily for hydration and immunity',
+    category: 'fruit',
+    isMedicinal: true,
+    region: 'Northeast India & Northern Myanmar',
+    height: '3–6 m tree',
+    lifespan: '30–50 years',
+    uses: 'Nimbu pani, salad dressing, detox water, pickles, marinades',
+    nutrition: '29 kcal/100g • Vitamin C (53 mg), Citric Acid, Potassium, Flavonoids',
+    benefits: 'Citrate helps prevent calcium kidney stones; boosts Vitamin C immunity and iron absorption from plant foods; refreshes digestion.',
+    sideEffects: 'Undiluted lemon juice erodes tooth enamel (always dilute and rinse mouth); can trigger heartburn/acid reflux or irritate mouth ulcers.',
+    offlineSummary: 'Lemons are an everyday kitchen superfood loaded with citric acid, Vitamin C, and limonene.',
+    family: 'Rutaceae',
+    genus: 'Citrus',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Custard Apple (Sitaphal)',
+    scientificName: 'Annona squamosa',
+    subtitle: 'Sweet creamy segmented tropical fruit rich in Vitamin B6 & magnesium',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Tropical Americas (widely grown across India)',
+    height: '3–6 m tree',
+    lifespan: '20–30 years',
+    uses: 'Fresh spoonable pulp, rabri, ice cream, shakes',
+    nutrition: '94 kcal/100g • Vitamin C, Vitamin B6, Magnesium, Potassium, Iron, Fibre',
+    benefits: 'Boosts mood and brain function via Vitamin B6; magnesium relaxes blood vessels for heart health; supports eye and skin wellness.',
+    sideEffects: 'Seeds and peel contain toxic annonacin — NEVER chew or swallow the black seeds; high natural sugar and calories require moderation for diabetics.',
+    offlineSummary: 'Sitaphal is a beloved Indian autumn fruit with fragrant white custard-like flesh rich in energy, antioxidants, and heart-healthy minerals.',
+    family: 'Annonaceae',
+    genus: 'Annona',
+    order: 'Magnoliales',
+  ),
+  TreeItem(
+    title: 'Sapota (Chikoo)',
+    scientificName: 'Manilkara zapota',
+    subtitle: 'Sweet brown-skinned tropical fruit with malty grainy flesh',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southern Mexico (widely grown in India)',
+    height: '10–20 m tree',
+    lifespan: '50–100 years',
+    uses: 'Fresh fruit, chikoo milkshake, desserts',
+    nutrition: '83 kcal/100g • Dietary Fibre (5.3 g), Vitamin C, Potassium, Iron, Tannins',
+    benefits: 'Quick natural energy booster; high fibre eases constipation; antioxidants and tannins support gut health and immunity.',
+    sideEffects: 'High calorie and sugar load (limit portions in diabetes/weight loss); eating unripe chikoo causes mouth numbness/throat irritation due to raw latex and tannins; remove hard black seeds.',
+    offlineSummary: 'Chikoo is a sweet, iron- and fibre-rich tropical fruit that provides steady energy and soothing digestive support.',
+    family: 'Sapotaceae',
+    genus: 'Manilkara',
+    order: 'Ericales',
+  ),
+  TreeItem(
+    title: 'Passion Fruit',
+    scientificName: 'Passiflora edulis',
+    subtitle: 'Aromatic purple or yellow vine fruit with tangy crunchy seeds',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'South America (grown in Northeast & South India)',
+    height: 'Climbing vine',
+    lifespan: '5–7 years',
+    uses: 'Fresh pulp, juices, mocktails, yogurt toppings',
+    nutrition: '97 kcal/100g • Fibre (10.4 g!), Vitamin C, Vitamin A, Iron, Potassium',
+    benefits: 'Exceptional fibre supports gut health and steady blood sugar; rich antioxidants boost immunity and skin glow; magnesium aids relaxation.',
+    sideEffects: 'Unripe purple skins contain cyanogenic glycosides (eat only ripe inner pulp); people with latex allergies may react to passion fruit.',
+    offlineSummary: 'Passion fruit packs extraordinary dietary fibre, Vitamin A, and calming plant compounds inside its fragrant golden pulp.',
+    family: 'Passifloraceae',
+    genus: 'Passiflora',
+    order: 'Malpighiales',
+  ),
+  TreeItem(
+    title: 'Starfruit (Kamrakh)',
+    scientificName: 'Averrhoa carambola',
+    subtitle: 'Crisp five-pointed star-shaped fruit with sweet-tangy flavour',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southeast Asia & India',
+    height: '5–10 m tree',
+    lifespan: '40+ years',
+    uses: 'Fresh slices with salt/chilli, salads, juices, pickles',
+    nutrition: '31 kcal/100g • Vitamin C (34 mg), Fibre, Copper, Potassium, Polyphenols',
+    benefits: 'Very low calorie and hydrating; boosts immunity and metabolism; high fibre supports healthy digestion.',
+    sideEffects: 'CRITICAL WARNING: Contains caramboxin and high oxalates — people with ANY kidney disease MUST STRICTLY AVOID starfruit as it can cause severe neurotoxicity; can also interact with statins.',
+    offlineSummary: 'Kamrakh is a low-calorie refreshing fruit rich in Vitamin C and polyphenols, instantly recognizable by its star cross-section.',
+    family: 'Oxalidaceae',
+    genus: 'Averrhoa',
+    order: 'Oxalidales',
+  ),
+  TreeItem(
+    title: 'Durian',
+    scientificName: 'Durio zibethinus',
+    subtitle: 'Spiky Southeast Asian \'King of Fruits\' with rich custard flesh and strong aroma',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southeast Asia (Malaysia, Thailand, Indonesia)',
+    height: '25–40 m tree',
+    lifespan: '80–150 years',
+    uses: 'Fresh creamy pods, ice creams, pastries, sticky rice',
+    nutrition: '147 kcal/100g • Potassium, Vitamin C, Vitamin B6, Healthy Fats, Fibre',
+    benefits: 'Provides dense natural energy and mood-lifting tryptophan; supports nerve health, blood pressure balance, and immunity.',
+    sideEffects: 'Very high in calories and carbs (easy to overeat); combining durian with alcohol can cause severe nausea, flushing, and heart palpitations due to sulphur compounds blocking alcohol breakdown.',
+    offlineSummary: 'Durian is extraordinarily nutrient-dense, delivering healthy fats, B-vitamins, potassium, and tryptophan in rich custard-like pods.',
+    family: 'Malvaceae',
+    genus: 'Durio',
+    order: 'Malvales',
+  ),
+  TreeItem(
+    title: 'Mangosteen',
+    scientificName: 'Garcinia mangostana',
+    subtitle: 'Purple-rinded \'Queen of Fruits\' with snow-white sweet tangy segments',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Southeast Asia (grown in South India)',
+    height: '10–25 m tree',
+    lifespan: '50–100 years',
+    uses: 'Fresh white segments, juices, gourmet desserts',
+    nutrition: '73 kcal/100g • Xanthones, Vitamin C, Folate, Manganese, Fibre',
+    benefits: 'Powerful anti-inflammatory and antioxidant defence; supports immunity, healthy skin, and balanced blood sugar.',
+    sideEffects: 'Concentrated mangosteen rind supplements may slow blood clotting (avoid before surgery or with blood thinners); eat fresh white segments in moderation.',
+    offlineSummary: 'Mangosteen is prized for its delicate sweet-tart flavour and rare xanthones — potent anti-inflammatory compounds.',
+    family: 'Clusiaceae',
+    genus: 'Garcinia',
+    order: 'Malpighiales',
+  ),
+  TreeItem(
+    title: 'Rambutan',
+    scientificName: 'Nephelium lappaceum',
+    subtitle: 'Hairy red tropical fruit with sweet juicy lychee-like flesh',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Malaysia & Indonesia (grown in Kerala)',
+    height: '12–20 m tree',
+    lifespan: '50+ years',
+    uses: 'Fresh peeled fruit, salads, jams',
+    nutrition: '82 kcal/100g • Vitamin C, Copper, Manganese, Iron, Fibre',
+    benefits: 'Boosts immunity and white blood cell production; supports bone strength, red blood cell formation, and digestion.',
+    sideEffects: 'Do NOT eat raw rambutan seeds or peel (contain mildly toxic saponins/tannins); high natural sugar in canned syrup varieties.',
+    offlineSummary: 'Closely related to lychee, rambutan delivers refreshing hydration, Vitamin C, copper, and manganese.',
+    family: 'Sapindaceae',
+    genus: 'Nephelium',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Apricot (Khubani)',
+    scientificName: 'Prunus armeniaca',
+    subtitle: 'Golden-orange velvety stone fruit rich in eye-protecting beta-carotene',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Central Asia & Ladakh/Himachal',
+    height: '5–10 m tree',
+    lifespan: '40–60 years',
+    uses: 'Fresh fruit, dried khubani, jams, desserts',
+    nutrition: '48 kcal/100g • Vitamin A (Beta-Carotene), Vitamin C, Vitamin E, Potassium',
+    benefits: 'Protects eyesight and night vision; nourishes skin elasticity; promotes smooth gut digestion and hydration.',
+    sideEffects: 'NEVER eat raw bitter apricot kernels (contain high amygdalin/cyanide risk); dried apricots with sulphur dioxide may trigger asthma in sulphite-sensitive people.',
+    offlineSummary: 'Apricots are delicate golden stone fruits loaded with Vitamin A, Vitamin E, potassium, and hydrating fibre.',
+    family: 'Rosaceae',
+    genus: 'Prunus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Muskmelon (Kharbuja)',
+    scientificName: 'Cucumis melo',
+    subtitle: 'Fragrant orange-fleshed summer melon rich in Vitamin A and water',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Persia & India',
+    height: 'Trailing vine',
+    lifespan: 'Annual',
+    uses: 'Chilled bowls, shakes, summer salads, roasted magaj seeds',
+    nutrition: '34 kcal/100g • 90% Water, Vitamin A, Vitamin C, Potassium, Folate',
+    benefits: 'Keeps the body cool and hydrated; supports healthy vision, glowing skin, and blood pressure control; seeds provide protein and healthy fats.',
+    sideEffects: 'Wash the netted outer rind thoroughly before cutting to prevent surface bacteria transfer; eating too much chilled melon at night may cause mild bloating in sensitive digestion.',
+    offlineSummary: 'Muskmelon (cantaloupe) is a cooling, low-calorie summer fruit bursting with beta-carotene, potassium, and hydration.',
+    family: 'Cucurbitaceae',
+    genus: 'Cucumis',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Mulberry (Shahtoot)',
+    scientificName: 'Morus alba',
+    subtitle: 'Sweet-tart elongated berries rich in iron, Vitamin C, and anthocyanins',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'China & India',
+    height: '10–15 m tree',
+    lifespan: '50–100 years',
+    uses: 'Fresh berries, dried snacks, jams, herbal leaf tea',
+    nutrition: '43 kcal/100g • Iron, Vitamin C (36 mg), Vitamin K, Anthocyanins, Resveratrol',
+    benefits: 'Helps boost haemoglobin and energy; supports healthy cholesterol and blood sugar control; protects cells from oxidative ageing.',
+    sideEffects: 'Unripe mulberries contain mild hallucinogenic/stomach-irritating sap (eat only fully ripe berries); diabetics on medication should monitor sugar levels if taking mulberry leaf tea.',
+    offlineSummary: 'Mulberries grow abundantly in spring across North India and pack impressive iron, resveratrol, and blood-sugar-friendly compounds.',
+    family: 'Moraceae',
+    genus: 'Morus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Grapefruit (Chakotra)',
+    scientificName: 'Citrus × paradisi',
+    subtitle: 'Large ruby-pink tangy citrus fruit popular for metabolism & immunity',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Barbados (hybrid of pomelo & orange)',
+    height: '5–10 m tree',
+    lifespan: '40–60 years',
+    uses: 'Fresh halves, juice, salads',
+    nutrition: '42 kcal/100g • Vitamin C, Vitamin A, Lycopene, Potassium, Fibre',
+    benefits: 'Supports weight management and insulin sensitivity; boosts immunity and skin health; lowers risk of calcium oxalate kidney stones.',
+    sideEffects: 'CRITICAL DRUG INTERACTION: Grapefruit blocks CYP3A4 liver enzymes and dangerously interacts with many statins, blood pressure, heart, and anxiety medications — always check with a doctor.',
+    offlineSummary: 'Grapefruit is a low-calorie, Vitamin C- and lycopene-rich citrus fruit known for supporting heart and metabolic health.',
+    family: 'Rutaceae',
+    genus: 'Citrus',
+    order: 'Sapindales',
+  ),
+  TreeItem(
+    title: 'Persimmon (Japani Phal)',
+    scientificName: 'Diospyros kaki',
+    subtitle: 'Honey-sweet orange autumn fruit rich in beta-carotene and manganese',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'China & Japan (grown in Himachal/Uttarakhand)',
+    height: '6–12 m tree',
+    lifespan: '50+ years',
+    uses: 'Fresh slices, dried hoshigaki, salads',
+    nutrition: '70 kcal/100g • Vitamin A, Vitamin C, Manganese, Fibre, Beta-Carotene',
+    benefits: 'Supports sharp vision, immunity, and heart health; lowers inflammation and helps regulate cholesterol.',
+    sideEffects: 'NEVER eat unripe astringent persimmons on an empty stomach — high shibuol tannins can clump with stomach acid into hard masses (bezoars) causing stomach pain.',
+    offlineSummary: 'Persimmons turn silky sweet when ripe and deliver abundant Vitamin A, Vitamin C, and heart-healthy tannins.',
+    family: 'Ebenaceae',
+    genus: 'Diospyros',
+    order: 'Ericales',
+  ),
+  TreeItem(
+    title: 'Cranberry',
+    scientificName: 'Vaccinium macrocarpon',
+    subtitle: 'Tart ruby berry renowned for urinary tract and antioxidant support',
+    category: 'fruit',
+    isMedicinal: true,
+    region: 'North America',
+    height: 'Low evergreen vine',
+    lifespan: '30–50+ years',
+    uses: 'Unsweetened juice, dried berries, sauces',
+    nutrition: '46 kcal/100g • Vitamin C, Manganese, Proanthocyanidins, Vitamin E',
+    benefits: 'Helps prevent recurring urinary tract infections (UTIs); supports oral gum health, gut balance, and heart health.',
+    sideEffects: 'High oxalates can increase kidney stone risk if consumed in excess; may interact with warfarin blood thinners; store-bought cranberry juice often contains lots of added sugar.',
+    offlineSummary: 'Cranberries contain unique A-type proanthocyanidins (PACs) that help prevent bacteria from sticking to urinary tract walls.',
+    family: 'Ericaceae',
+    genus: 'Vaccinium',
+    order: 'Ericales',
+  ),
+  TreeItem(
+    title: 'Olive',
+    scientificName: 'Olea europaea',
+    subtitle: 'Mediterranean stone fruit prized for extra-virgin olive oil and healthy fats',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Mediterranean Basin',
+    height: '8–15 m tree',
+    lifespan: '500–2,000+ years',
+    uses: 'Extra-virgin olive oil, cured table olives, salads, skincare',
+    nutrition: '115 kcal/100g • Oleic Acid (Healthy Fat), Vitamin E, Iron, Polyphenols',
+    benefits: 'Strongly protects heart health and lowers chronic inflammation; Vitamin E nourishes skin and brain; supports healthy cholesterol balance.',
+    sideEffects: 'Brined/canned table olives are VERY high in sodium (watch intake if you have high blood pressure); raw olives straight off the tree are intensely bitter until cured.',
+    offlineSummary: 'Olives are technically fruits rich in monounsaturated oleic acid and oleocanthal, forming the foundation of the heart-healthy Mediterranean diet.',
+    family: 'Oleaceae',
+    genus: 'Olea',
+    order: 'Lamiales',
+  ),
+  TreeItem(
+    title: 'Raspberry',
+    scientificName: 'Rubus idaeus',
+    subtitle: 'Delicate crimson berry exceptionally high in fibre and low in sugar',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Europe & Northern Asia',
+    height: '1–2 m bramble',
+    lifespan: '10–15 years',
+    uses: 'Fresh snacks, yogurt bowls, smoothies, jams',
+    nutrition: '52 kcal/100g • Dietary Fibre (6.5 g!), Vitamin C, Manganese, Ellagic Acid',
+    benefits: 'Outstanding for blood sugar stability and weight loss; rich antioxidants fight ageing and inflammation; supports gut regularity.',
+    sideEffects: 'Tiny seeds can irritate diverticulitis flare-ups in sensitive individuals; contains natural salicylates that rare sensitive people may react to.',
+    offlineSummary: 'Raspberries deliver one of the highest fibre-to-sugar ratios of any fruit, packed with ellagic acid and Vitamin C.',
+    family: 'Rosaceae',
+    genus: 'Rubus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Blackberry',
+    scientificName: 'Rubus fruticosus',
+    subtitle: 'Deep purple-black juicy berry loaded with Vitamin K and anthocyanins',
+    category: 'fruit',
+    isMedicinal: false,
+    region: 'Europe, Asia & Americas',
+    height: 'Prickly shrub',
+    lifespan: '15–25 years',
+    uses: 'Fresh eating, smoothies, pies, jams',
+    nutrition: '43 kcal/100g • Fibre (5.3 g), Vitamin C, Vitamin K, Manganese, Anthocyanins',
+    benefits: 'Supports brain memory, bone strength, and oral antibacterial health; very low in sugar and friendly for weight control.',
+    sideEffects: 'High Vitamin K should be kept consistent if taking warfarin; excess berries can cause mild stomach upset or dark-coloured stools (harmless).',
+    offlineSummary: 'Blackberries are dark antioxidant-rich berries offering high fibre, Vitamin C, Vitamin K, and brain-protective polyphenols.',
+    family: 'Rosaceae',
+    genus: 'Rubus',
+    order: 'Rosales',
+  ),
+  TreeItem(
+    title: 'Spinach (Palak)',
+    scientificName: 'Spinacia oleracea',
+    subtitle: 'Iron- and folate-rich leafy green superfood grown worldwide',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Persia (grown worldwide)',
+    height: '30 cm leafy herb',
+    lifespan: 'Annual',
+    uses: 'Palak paneer, dal palak, salads, green smoothies, soups',
+    nutrition: '23 kcal/100g • Vitamin K, Vitamin A, Folate, Iron, Magnesium, Lutein',
+    benefits: 'Supports healthy blood, strong bones, and sharp eyesight; natural nitrates help lower blood pressure; boosts energy and skin repair.',
+    sideEffects: 'Very high in oxalates — people prone to calcium-oxalate kidney stones should boil/blanch and limit spinach; high Vitamin K interferes with warfarin blood thinners.',
+    offlineSummary: 'Spinach is one of the most nutrient-dense leafy greens on Earth, packed with Vitamin K, lutein, folate, nitrates, and plant iron.',
+    family: 'Amaranthaceae',
+    genus: 'Spinacia',
+    order: 'Caryophyllales',
+  ),
+  TreeItem(
+    title: 'Tomato (Tamatar)',
+    scientificName: 'Solanum lycopersicum',
+    subtitle: 'Juicy red kitchen staple rich in heart-protecting lycopene',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Andes of South America (global staple)',
+    height: '1–2 m vine',
+    lifespan: 'Annual',
+    uses: 'Curries, salads, soups, chutneys, sauces',
+    nutrition: '18 kcal/100g • Lycopene, Vitamin C, Potassium, Folate, Vitamin K',
+    benefits: 'Cooking tomatoes unlocks lycopene, which protects heart health, prostate wellness, and skin from UV damage; boosts hydration and immunity.',
+    sideEffects: 'High acidity can worsen acid reflux/GERD and heartburn; seeds/oxalate may bother some kidney stone patients; green tomato leaves and stems are mildly toxic (never eat).',
+    offlineSummary: 'Botanically a fruit and culinarily the world\'s favourite vegetable, tomatoes deliver cooked lycopene, Vitamin C, and potassium.',
+    family: 'Solanaceae',
+    genus: 'Solanum',
+    order: 'Solanales',
+  ),
+  TreeItem(
+    title: 'Potato (Aloo)',
+    scientificName: 'Solanum tuberosum',
+    subtitle: 'Versatile energy-rich tuber packed with potassium and Vitamin C',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Peru & Bolivia (global staple)',
+    height: 'Underground tuber',
+    lifespan: 'Annual',
+    uses: 'Boiled, roasted, sabzi, parathas, soups, mash',
+    nutrition: '77 kcal/100g • Potassium (421 mg), Vitamin C, Vitamin B6, Complex Carbs, Fibre (skin)',
+    benefits: 'Provides affordable clean energy and high potassium for blood pressure control; cooled boiled potatoes create gut-healing resistant starch.',
+    sideEffects: 'Deep-fried potatoes (fries/chips) add unhealthy trans fats and high calories; high glycaemic index raises blood sugar in diabetics; NEVER eat green or sprouted potatoes (contain toxic solanine).',
+    offlineSummary: 'Potatoes are the world\'s #1 non-grain food crop — naturally fat-free and rich in potassium and resistant starch when boiled and cooled.',
+    family: 'Solanaceae',
+    genus: 'Solanum',
+    order: 'Solanales',
+  ),
+  TreeItem(
+    title: 'Onion (Pyaz)',
+    scientificName: 'Allium cepa',
+    subtitle: 'Aromatic bulb vegetable loaded with quercetin and prebiotic fibres',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Central Asia (global staple)',
+    height: 'Underground bulb',
+    lifespan: 'Biennial',
+    uses: 'Curries, salads, tadka, soups, roasted dishes',
+    nutrition: '40 kcal/100g • Quercetin, Vitamin C, Vitamin B6, Prebiotic Inulin, Sulphur Compounds',
+    benefits: 'Helps lower inflammation, blood sugar, and bad cholesterol; prebiotics nourish healthy gut flora; boosts immunity and summer heat resilience.',
+    sideEffects: 'High FODMAP fructans commonly trigger gas, bloating, and IBS pain; raw onions can worsen acid reflux and cause bad breath; TOXIC to dogs and cats.',
+    offlineSummary: 'Onions form the flavour base of Indian and global cooking while delivering sulphur compounds and prebiotic fructans.',
+    family: 'Amaryllidaceae',
+    genus: 'Allium',
+    order: 'Asparagales',
+  ),
+  TreeItem(
+    title: 'Garlic (Lahsun)',
+    scientificName: 'Allium sativum',
+    subtitle: 'Pungent medicinal bulb rich in immune-boosting allicin',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Central Asia',
+    height: 'Bulbous herb',
+    lifespan: 'Annual',
+    uses: 'Tadka, chutneys, roasted garlic, soups, herbal remedies',
+    nutrition: '149 kcal/100g • Allicin, Manganese, Vitamin B6, Vitamin C, Selenium',
+    benefits: 'Helps lower blood pressure and LDL cholesterol; strong natural antibacterial & antiviral immunity support; fights colds and oxidative stress.',
+    sideEffects: 'Raw garlic on an empty stomach can cause burning acidity, heartburn, or stomach upset; has blood-thinning effects — limit heavy supplements before surgery or with anticoagulants.',
+    offlineSummary: 'Crushing fresh garlic activates allicin, a potent sulphur compound celebrated for cardiovascular, antimicrobial, and immune protection.',
+    family: 'Amaryllidaceae',
+    genus: 'Allium',
+    order: 'Asparagales',
+  ),
+  TreeItem(
+    title: 'Ginger (Adrak)',
+    scientificName: 'Zingiber officinale',
+    subtitle: 'Warming spicy rhizome famous for relieving nausea, cold, and joint pain',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Maritime Southeast Asia & India',
+    height: 'Underground rhizome',
+    lifespan: 'Perennial',
+    uses: 'Masala chai, curries, herbal kadha, stir-fries, pickles',
+    nutrition: '80 kcal/100g • Gingerol, Potassium, Magnesium, Vitamin B6, Antioxidants',
+    benefits: 'Rapidly calms nausea, motion sickness, and indigestion; soothes sore throat and cold; reduces muscle soreness and arthritis stiffness.',
+    sideEffects: 'High doses (>4–5 g/day) can trigger heartburn, acidity, mouth irritation, or loose stools; mild blood-thinning effect requires caution with blood thinners or gallstones.',
+    offlineSummary: 'Ginger root contains gingerol and shogaol, bioactive compounds with clinically proven anti-nausea and anti-inflammatory benefits.',
+    family: 'Zingiberaceae',
+    genus: 'Zingiber',
+    order: 'Zingiberales',
+  ),
+  TreeItem(
+    title: 'Carrot (Gajar)',
+    scientificName: 'Daucus carota',
+    subtitle: 'Crunchy orange/red root vegetable packed with beta-carotene',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Persia & Central Asia',
+    height: 'Taproot',
+    lifespan: 'Biennial',
+    uses: 'Salads, juices, gajar halwa, sabzi, soups',
+    nutrition: '41 kcal/100g • Beta-Carotene (Vitamin A), Vitamin K1, Potassium, Biotin, Fibre',
+    benefits: 'Protects eye retina and night vision; promotes clear skin and healthy immunity; crunchy fibre supports dental and digestive health.',
+    sideEffects: 'Drinking excessive carrot juice daily can harmlessly turn skin yellowish-orange (carotenemia); carrot juice has higher sugar impact than whole crunchy carrots.',
+    offlineSummary: 'Carrots are one of the richest natural sources of beta-carotene, which the body converts into Vitamin A for sharp eyesight and glowing skin.',
+    family: 'Apiaceae',
+    genus: 'Daucus',
+    order: 'Apiales',
+  ),
+  TreeItem(
+    title: 'Broccoli',
+    scientificName: 'Brassica oleracea var. italica',
+    subtitle: 'Cruciferous green superfood loaded with sulforaphane and Vitamin C',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Mediterranean (Italy)',
+    height: '60 cm plant',
+    lifespan: 'Annual',
+    uses: 'Steamed, stir-fries, salads, soups, roasted florets',
+    nutrition: '34 kcal/100g • Vitamin C (89 mg), Vitamin K, Folate, Sulforaphane, Fibre',
+    benefits: 'Supports liver detoxification, bone density, and heart health; potent antioxidants protect cells and boost immunity; great for weight management.',
+    sideEffects: 'Can cause gas and bloating when eaten raw in large amounts; contains goitrogens (cook lightly if you have iodine-deficient hypothyroidism); high Vitamin K interacts with warfarin.',
+    offlineSummary: 'Broccoli is packed with sulforaphane, Vitamin C, Vitamin K, and plant fibre — widely studied for detox and cellular protection.',
+    family: 'Brassicaceae',
+    genus: 'Brassica',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Cauliflower (Phool Gobhi)',
+    scientificName: 'Brassica oleracea var. botrytis',
+    subtitle: 'Low-carb white cruciferous flower head rich in choline and Vitamin C',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Mediterranean & Cyprus (Indian staple)',
+    height: '50 cm plant',
+    lifespan: 'Annual',
+    uses: 'Aloo gobhi, parathas, soups, roasted florets, low-carb rice',
+    nutrition: '25 kcal/100g • Vitamin C (48 mg), Vitamin K, Choline, Folate, Fibre',
+    benefits: 'Great low-carb option for weight loss and diabetes; choline supports brain memory and liver health; antioxidants reduce inflammation.',
+    sideEffects: 'High raffinose and FODMAPs frequently cause gas and bloating; people with thyroid conditions should cook thoroughly rather than eating large amounts raw.',
+    offlineSummary: 'Cauliflower offers versatile mild flavour with very few calories, abundant Vitamin C, and brain-supporting choline.',
+    family: 'Brassicaceae',
+    genus: 'Brassica',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Cabbage (Patta Gobhi)',
+    scientificName: 'Brassica oleracea var. capitata',
+    subtitle: 'Layered leafy cruciferous vegetable supporting gut lining & immunity',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Europe & Mediterranean',
+    height: 'Compact leafy head',
+    lifespan: 'Biennial',
+    uses: 'Stir-fries, coleslaw, parathas, soups, fermented sauerkraut',
+    nutrition: '25 kcal/100g • Vitamin C, Vitamin K, Anthocyanins (purple), Fibre, Folate',
+    benefits: 'Supports stomach lining healing and healthy digestion; low calorie for weight loss; purple cabbage delivers strong heart-protective antioxidants.',
+    sideEffects: 'Raw cabbage can trigger gas, bloating, or IBS discomfort; wash outer leaves carefully and cook well to reduce thyroid goitrogens and surface microbes.',
+    offlineSummary: 'Green and purple cabbage are budget-friendly superfoods rich in Vitamin C, Vitamin K, and gut-soothing glutamine.',
+    family: 'Brassicaceae',
+    genus: 'Brassica',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Bitter Gourd (Karela)',
+    scientificName: 'Momordica charantia',
+    subtitle: 'Bitter ridged green gourd celebrated for blood sugar management',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'India & Tropical Asia',
+    height: 'Climbing vine',
+    lifespan: 'Annual',
+    uses: 'Stuffed karela, stir-fry, morning juice, chips',
+    nutrition: '17 kcal/100g • Vitamin C, Vitamin A, Folate, Charantin, Zinc, Fibre',
+    benefits: 'Helps regulate blood sugar levels naturally; purifies blood and supports liver detox and clear skin; extremely low in calories.',
+    sideEffects: 'Excessive karela juice can cause dangerous low blood sugar (especially with diabetes drugs), stomach cramps, or diarrhoea; STRICTLY avoid heavy karela juice/seeds during pregnancy.',
+    offlineSummary: 'Karela contains charantin, vicine, and polypeptide-p — plant compounds that mimic insulin and support glucose metabolism.',
+    family: 'Cucurbitaceae',
+    genus: 'Momordica',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Bottle Gourd (Lauki / Ghiyas)',
+    scientificName: 'Lagenaria siceraria',
+    subtitle: 'Cooling 92% water light green gourd prized for heart & gut health',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Africa & India',
+    height: 'Climbing vine',
+    lifespan: 'Annual',
+    uses: 'Light sabzi, dal lauki, raita, halwa, fresh sweet juice',
+    nutrition: '14 kcal/100g • 92% Water, Vitamin C, Potassium, Calcium, Soluble Fibre',
+    benefits: 'Ideal for weight loss, acidity relief, and summer hydration; gentle on the stomach and supportive for blood pressure and heart health.',
+    sideEffects: 'CRITICAL SAFETY RULE: Always taste a tiny piece before juicing — if lauki tastes BITTER, throw it away immediately! Bitter lauki contains toxic cucurbitacins that cause severe vomiting and poisoning.',
+    offlineSummary: 'Lauki is one of the lightest, easiest-to-digest Indian vegetables, packed with water, electrolytes, and cooling soluble fibre.',
+    family: 'Cucurbitaceae',
+    genus: 'Lagenaria',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Okra (Bhindi / Ladyfinger)',
+    scientificName: 'Abelmoschus esculentus',
+    subtitle: 'Tender green seed pods rich in cholesterol-binding mucilage fibre',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'East Africa & South Asia',
+    height: '1–2 m plant',
+    lifespan: 'Annual',
+    uses: 'Bhindi masala, stuffed bhindi, soups, gumbo',
+    nutrition: '33 kcal/100g • Folate, Vitamin C, Vitamin K, Soluble Mucilage Fibre, Magnesium',
+    benefits: 'Stabilises blood sugar and helps lower LDL cholesterol; gentle soothing fibre supports gut regularity; rich in folate for pregnancy nutrition.',
+    sideEffects: 'Contains oxalates (moderate if prone to kidney stones); high fructans can trigger gas in IBS; Vitamin K may interact with warfarin if eaten in large sudden amounts.',
+    offlineSummary: 'Bhindi is a favourite Indian vegetable loaded with folate, Vitamin K, and soluble mucilage fibre that traps cholesterol and slows sugar spikes.',
+    family: 'Malvaceae',
+    genus: 'Abelmoschus',
+    order: 'Malvales',
+  ),
+  TreeItem(
+    title: 'Eggplant (Brinjal / Baingan)',
+    scientificName: 'Solanum melongena',
+    subtitle: 'Glossy purple vegetable containing brain-protective nasunin',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'India & South Asia',
+    height: '0.5–1.5 m shrub',
+    lifespan: 'Perennial/Annual',
+    uses: 'Baingan bharta, bharwa baingan, sambar, grilled slices',
+    nutrition: '25 kcal/100g • Nasunin (skin), Manganese, Folate, Potassium, Fibre',
+    benefits: 'Supports brain cell health, heart wellness, and weight control; chlorogenic acid helps steady blood sugar.',
+    sideEffects: 'Spongy flesh absorbs lots of oil when fried (prefer roasting/bharta); contains oxalates and small amounts of solanine that can rarely irritate nightshade-sensitive people or trigger mild itching.',
+    offlineSummary: 'Native to India, brinjal offers low-calorie fibre and nasunin — a rare antioxidant in its purple skin that protects brain cell membranes.',
+    family: 'Solanaceae',
+    genus: 'Solanum',
+    order: 'Solanales',
+  ),
+  TreeItem(
+    title: 'Pumpkin (Kaddu)',
+    scientificName: 'Cucurbita moschata',
+    subtitle: 'Sweet golden squash brimming with Vitamin A and healthy seeds',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Central America (grown globally)',
+    height: 'Spreading vine',
+    lifespan: 'Annual',
+    uses: 'Khatta-meetha kaddu, soups, sambar, roasted pumpkin seeds',
+    nutrition: '26 kcal/100g • Vitamin A (Beta-Carotene), Vitamin C, Potassium, Lutein, Zinc (seeds)',
+    benefits: 'Boosts eye vision, immunity, and skin glow; low calorie yet filling for weight control; pumpkin seeds support prostate health and better sleep.',
+    sideEffects: 'Overeating cooked pumpkin dishes with heavy jaggery/sugar adds calories; very high beta-carotene intake may cause harmless mild skin yellowing; rare squash allergies exist.',
+    offlineSummary: 'Pumpkin is deeply nourishing, easy to digest, and delivers massive beta-carotene while its seeds are rich in zinc and magnesium.',
+    family: 'Cucurbitaceae',
+    genus: 'Cucurbita',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Cucumber (Kheera)',
+    scientificName: 'Cucumis sativus',
+    subtitle: 'Crisp 95% water cooling vegetable for hydration and skin care',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'India (Himalayan foothills)',
+    height: 'Climbing vine',
+    lifespan: 'Annual',
+    uses: 'Salads, raita, detox water, cooling eye slices',
+    nutrition: '15 kcal/100g • 95% Water, Vitamin K, Potassium, Silica, Antioxidants',
+    benefits: 'Rehydrates rapidly in heat; aids weight loss and cools acidity; Vitamin K and silica support healthy bones, hair, and glowing skin.',
+    sideEffects: 'Bitter ends/skin contain cucurbitacins that can cause burping, gas, or indigestion (trim ends and peel if bitter or heavily waxed); eating cold cucumber late at night may trigger phlegm in some.',
+    offlineSummary: 'Originally domesticated in India over 3,000 years ago, cucumbers deliver instant cooling hydration, silica for skin, and crisp zero-guilt crunch.',
+    family: 'Cucurbitaceae',
+    genus: 'Cucumis',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Beetroot (Chukandar)',
+    scientificName: 'Beta vulgaris',
+    subtitle: 'Deep crimson root rich in stamina-boosting natural nitrates and betalains',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Mediterranean Coast',
+    height: 'Taproot',
+    lifespan: 'Biennial',
+    uses: 'Salads, fresh juice, raita, soups, tikkis',
+    nutrition: '43 kcal/100g • Dietary Nitrates, Folate, Manganese, Iron, Betalains',
+    benefits: 'Helps lower blood pressure naturally; boosts workout stamina and blood flow; supports liver detox and healthy haemoglobin.',
+    sideEffects: 'Harmlessly turns urine/stool pink or red (beeturia); HIGH in oxalates — avoid heavy beetroot juice if prone to kidney stones; may lower blood pressure too much if already low.',
+    offlineSummary: 'Beetroot is celebrated by athletes and cardiologists alike for dietary nitrates that widen blood vessels and enhance oxygen delivery.',
+    family: 'Amaranthaceae',
+    genus: 'Beta',
+    order: 'Caryophyllales',
+  ),
+  TreeItem(
+    title: 'Radish (Mooli)',
+    scientificName: 'Raphanus sativus',
+    subtitle: 'Peppery crunchy winter root aiding digestion and liver health',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Southeast & East Asia',
+    height: 'Taproot',
+    lifespan: 'Annual',
+    uses: 'Salads, mooli paratha, sambar, leafy sabzi',
+    nutrition: '16 kcal/100g • Vitamin C, Potassium, Folate, Fibre, Glucosinolates',
+    benefits: 'Stimulates bile flow for smooth digestion and relieves bloating; hydrates and supports clear skin and winter immunity; very low calorie.',
+    sideEffects: 'Can cause strong gas, burping, or heartburn when eaten raw in large amounts; contains mild goitrogens (moderate raw intake in hypothyroidism); avoid excess if you have gallstones.',
+    offlineSummary: 'White and red radishes are crisp low-calorie roots loaded with Vitamin C, digestive enzymes, and liver-supporting sulphur compounds.',
+    family: 'Brassicaceae',
+    genus: 'Raphanus',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Sweet Potato (Shakarkandi)',
+    scientificName: 'Ipomoea batatas',
+    subtitle: 'Naturally sweet fibre-rich root packed with beta-carotene and Vitamin B6',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Central & South America',
+    height: 'Storage root',
+    lifespan: 'Perennial vine',
+    uses: 'Roasted chaat, boiled snacks, fries, soups',
+    nutrition: '86 kcal/100g • Vitamin A, Vitamin C, Manganese, Potassium, Fibre',
+    benefits: 'Provides steady long-lasting energy without sharp sugar crashes; boosts eye and immune health; supports healthy gut microbiome.',
+    sideEffects: 'High in oxalates (moderate if prone to kidney stones); overeating large portions still contributes significant carbs for strict low-carb or diabetic diets.',
+    offlineSummary: 'Unlike regular white potatoes, sweet potatoes offer slow-release complex carbs, abundant Vitamin A, and gut-friendly anthocyanins.',
+    family: 'Convolvulaceae',
+    genus: 'Ipomoea',
+    order: 'Solanales',
+  ),
+  TreeItem(
+    title: 'Bell Pepper (Shimla Mirch)',
+    scientificName: 'Capsicum annuum',
+    subtitle: 'Crisp sweet green, yellow, and red peppers bursting with Vitamin C',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Mexico & Central America',
+    height: '0.5–1 m bush',
+    lifespan: 'Annual',
+    uses: 'Stir-fries, paneer tikka, salads, pizzas, stuffed peppers',
+    nutrition: '31 kcal/100g • Vitamin C (128 mg in red!), Vitamin A, Vitamin B6, Lutein',
+    benefits: 'Supercharges immunity, skin collagen, and eye health; enhances iron absorption from meals; very low in calories.',
+    sideEffects: 'Green (unripe) peppers are slightly harder to digest and may cause gas or reflux in sensitive stomachs; rare nightshade sensitivity can occur.',
+    offlineSummary: 'Red and yellow bell peppers contain nearly 3x the Vitamin C of oranges plus carotenoids like lutein and zeaxanthin.',
+    family: 'Solanaceae',
+    genus: 'Capsicum',
+    order: 'Solanales',
+  ),
+  TreeItem(
+    title: 'Green Peas (Matar)',
+    scientificName: 'Pisum sativum',
+    subtitle: 'Sweet protein-rich green legume seeds loved in winter curries',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Mediterranean & Middle East',
+    height: 'Climbing vine',
+    lifespan: 'Annual',
+    uses: 'Matar paneer, pulao, soups, parathas, snacks',
+    nutrition: '81 kcal/100g • Plant Protein (5.4 g), Fibre (5.7 g), Vitamin C, Vitamin K, Folate',
+    benefits: 'Supports muscle repair, steady blood sugar, and heart health; high fibre keeps digestion smooth and curbs hunger.',
+    sideEffects: 'Contains fermentable carbs and lectins that can trigger gas and bloating; moderate purine content means gout patients should eat normal portions.',
+    offlineSummary: 'Green peas pack impressive plant protein, fibre, Vitamin K, and saponins into tiny sweet pods.',
+    family: 'Fabaceae',
+    genus: 'Pisum',
+    order: 'Fabales',
+  ),
+  TreeItem(
+    title: 'Green Beans (French Beans)',
+    scientificName: 'Phaseolus vulgaris',
+    subtitle: 'Tender crisp pods rich in folate, silicon, and heart-healthy fibre',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Central & South America',
+    height: 'Bush or vine',
+    lifespan: 'Annual',
+    uses: 'Aloo beans, stir-fries, pulao, salads, soups',
+    nutrition: '31 kcal/100g • Vitamin C, Vitamin K, Folate, Silicon, Fibre',
+    benefits: 'Gentle on sensitive IBS stomachs; supports bone strength, heart wellness, and healthy pregnancy folate needs.',
+    sideEffects: 'NEVER eat raw green beans in large quantities — they contain lectins (phytohaemagglutinin) that cause nausea and stomach upset until cooked.',
+    offlineSummary: 'Green beans are light, low-FODMAP everyday pods packed with Vitamin C, Vitamin K, and bone-strengthening silicon.',
+    family: 'Fabaceae',
+    genus: 'Phaseolus',
+    order: 'Fabales',
+  ),
+  TreeItem(
+    title: 'Sweet Corn (Bhutta / Makka)',
+    scientificName: 'Zea mays',
+    subtitle: 'Golden sweet kernels rich in eye-protecting lutein and zeaxanthin',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Southern Mexico',
+    height: '2–3 m grass',
+    lifespan: 'Annual',
+    uses: 'Roasted bhutta, chaat, soups, salads, makki roti',
+    nutrition: '86 kcal/100g • Lutein, Zeaxanthin, Magnesium, Vitamin B1, Insoluble Fibre',
+    benefits: 'Protects eyes against age-related macular degeneration; gives quick clean energy; supports gut movement.',
+    sideEffects: 'Starchy carbs can raise blood sugar if eaten in large bowls (diabetics should pair with protein/salad); outer cellulose hulls are hard to digest and may cause gas if not chewed well.',
+    offlineSummary: 'Sweet corn is a wholesome starchy vegetable providing insoluble fibre, B vitamins, and bright yellow eye antioxidants.',
+    family: 'Poaceae',
+    genus: 'Zea',
+    order: 'Poales',
+  ),
+  TreeItem(
+    title: 'Mushroom',
+    scientificName: 'Agaricus bisporus',
+    subtitle: 'Umami-rich edible fungus offering Vitamin D, selenium, and B vitamins',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Grown worldwide',
+    height: 'Edible fungus',
+    lifespan: 'Fruiting body',
+    uses: 'Matar mushroom, soups, stir-fries, pizzas, grilled skewers',
+    nutrition: '22 kcal/100g • Selenium, Vitamin D (UV-exposed), Potassium, Vitamin B2/B3, Ergothioneine',
+    benefits: 'Boosts immune defence and brain health; supports bone Vitamin D levels and thyroid selenium needs; great low-calorie meat substitute.',
+    sideEffects: 'ALWAYS cook mushrooms (raw mushrooms are tough to digest and contain agaritine); NEVER forage or eat wild unknown mushrooms (many are deadly poisonous); moderate purines for gout.',
+    offlineSummary: 'Button, oyster, and shiitake mushrooms are low-calorie savoury powerhouses and one of the only non-animal food sources of Vitamin D (when sun-exposed).',
+    family: 'Agaricaceae',
+    genus: 'Agaricus',
+    order: 'Agaricales',
+  ),
+  TreeItem(
+    title: 'Drumstick (Sahjan)',
+    scientificName: 'Moringa oleifera',
+    subtitle: 'Long green moringa pods rich in calcium, iron, and Vitamin C',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'India & South Asia',
+    height: '8–12 m tree',
+    lifespan: '20–40 years',
+    uses: 'Sambar, drumstick curry, soups, dal',
+    nutrition: '37 kcal/100g • Vitamin C (141 mg!), Calcium, Potassium, Iron, Fibre',
+    benefits: 'Strengthens bones and joints; boosts immunity and blood purification; helps control blood sugar and digestion.',
+    sideEffects: 'Fibrous outer skin is tough — chew out the tender inner pulp and discard tough fibres; overeating may occasionally cause mild stomach laxative effect.',
+    offlineSummary: 'Drumsticks are nutrient-loaded green pods from the moringa tree, prized across Indian kitchens for bone strength and immunity.',
+    family: 'Moringaceae',
+    genus: 'Moringa',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Fenugreek Leaves (Methi)',
+    scientificName: 'Trigonella foenum-graecum',
+    subtitle: 'Aromatic slightly bitter winter greens famous for blood sugar & iron',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Mediterranean & India',
+    height: '40–60 cm herb',
+    lifespan: 'Annual',
+    uses: 'Aloo methi, methi thepla, parathas, dal, kasuri methi',
+    nutrition: '49 kcal/100g • Iron, Calcium, Vitamin K, Vitamin C, 4-Hydroxyisoleucine',
+    benefits: 'Helps manage blood sugar and cholesterol; supports iron levels, digestion, and healthy lactation in new mothers.',
+    sideEffects: 'Heavy medicinal amounts of fenugreek should be avoided during pregnancy; can lower blood sugar excessively when combined with diabetes drugs; may give sweat/urine a mild maple scent.',
+    offlineSummary: 'Fresh methi leaves and seeds are Ayurvedic staples rich in iron, calcium, Vitamin K, and glucose-lowering soluble fibre.',
+    family: 'Fabaceae',
+    genus: 'Trigonella',
+    order: 'Fabales',
+  ),
+  TreeItem(
+    title: 'Coriander (Dhaniya)',
+    scientificName: 'Coriandrum sativum',
+    subtitle: 'Fresh citrusy culinary herb used for garnish, chutneys, and detox',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Mediterranean & Western Asia',
+    height: '30–50 cm herb',
+    lifespan: 'Annual',
+    uses: 'Green chutney, curry garnish, salads, coriander seed water',
+    nutrition: '23 kcal/100g • Vitamin K, Vitamin A, Vitamin C, Potassium, Linalool',
+    benefits: 'Aids smooth digestion and reduces bloating; supports kidney flush and blood sugar balance; cools body heat.',
+    sideEffects: 'Rarely triggers pollen/herb allergies (itchy mouth or skin); wash thoroughly to remove soil microbes; very heavy medicinal extracts may lower blood pressure or blood sugar.',
+    offlineSummary: 'Coriander leaves (cilantro) deliver refreshing flavour along with Vitamin K, Vitamin A, and antioxidants.',
+    family: 'Apiaceae',
+    genus: 'Coriandrum',
+    order: 'Apiales',
+  ),
+  TreeItem(
+    title: 'Mint (Pudina)',
+    scientificName: 'Mentha spicata',
+    subtitle: 'Cooling fragrant herb celebrated for soothing digestion and fresh breath',
+    category: 'vegetable',
+    isMedicinal: true,
+    region: 'Europe & Asia',
+    height: '30–60 cm spreading herb',
+    lifespan: 'Perennial',
+    uses: 'Pudina chutney, jaljeera, raita, herbal tea, lemonades',
+    nutrition: '44 kcal/100g • Menthol, Vitamin A, Iron, Manganese, Rosmarinic Acid',
+    benefits: 'Quickly relieves indigestion, gas, and nausea; cools the body in summer heat; clears nasal congestion and freshens breath.',
+    sideEffects: 'Can relax the lower oesophageal valve and WORSEN acid reflux/GERD in some people; concentrated peppermint oil should not be given to infants.',
+    offlineSummary: 'Mint leaves contain natural menthol and rosmarinic acid that relax digestive muscles and refresh the senses.',
+    family: 'Lamiaceae',
+    genus: 'Mentha',
+    order: 'Lamiales',
+  ),
+  TreeItem(
+    title: 'Turnip (Shalgam)',
+    scientificName: 'Brassica rapa',
+    subtitle: 'Mild purple-and-white winter root rich in Vitamin C and fibre',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Europe & Temperate Asia',
+    height: 'Bulbous root',
+    lifespan: 'Biennial',
+    uses: 'Shalgam sabzi, winter pickles, soups, roasted cubes',
+    nutrition: '28 kcal/100g • Vitamin C, Potassium, Calcium (greens), Fibre',
+    benefits: 'Supports winter immunity, healthy blood pressure, and smooth digestion; very low calorie alternative to potatoes.',
+    sideEffects: 'Can cause gas/bloating in sensitive digestion; raw turnips contain mild goitrogens so cook well if managing thyroid issues.',
+    offlineSummary: 'Turnips and their leafy greens are hearty low-calorie winter cruciferous vegetables packed with Vitamin C and glucosinolates.',
+    family: 'Brassicaceae',
+    genus: 'Brassica',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Zucchini (Courgette)',
+    scientificName: 'Cucurbita pepo',
+    subtitle: 'Tender low-carb summer squash gentle on the gut and eyes',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Central America & Italy',
+    height: 'Bush squash',
+    lifespan: 'Annual',
+    uses: 'Stir-fries, grilled slices, pasta zoodles, soups',
+    nutrition: '17 kcal/100g • 94% Water, Vitamin C, Vitamin B6, Potassium, Lutein',
+    benefits: 'Super low-calorie and diabetic-friendly; easy on sensitive stomachs; supports eye protection and heart hydration.',
+    sideEffects: 'Just like lauki, discard any zucchini that tastes unusually BITTER (toxic cucurbitacins); overeating raw peel can cause mild bloating.',
+    offlineSummary: 'Zucchini is 94% water with soft digestible fibre, potassium, Vitamin B6, and eye-friendly lutein.',
+    family: 'Cucurbitaceae',
+    genus: 'Cucurbita',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Asparagus',
+    scientificName: 'Asparagus officinalis',
+    subtitle: 'Delicate green spring spears rich in folate, glutathione, and prebiotics',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Europe & Western Asia',
+    height: 'Perennial spears',
+    lifespan: '15–20 years',
+    uses: 'Grilled, roasted, stir-fries, creamy soups',
+    nutrition: '20 kcal/100g • Folate, Vitamin K, Vitamin C, Glutathione, Prebiotic Inulin',
+    benefits: 'Supports healthy pregnancy folate levels; acts as a gentle natural diuretic to reduce water retention; protects cells with glutathione.',
+    sideEffects: 'Harmlessly gives urine a distinct odour; high purines may trigger gout flare-ups if eaten in large servings; Vitamin K interacts with warfarin.',
+    offlineSummary: 'Asparagus is a gourmet low-calorie vegetable treasured for folate, Vitamin K, and natural mild diuretic properties.',
+    family: 'Asparagaceae',
+    genus: 'Asparagus',
+    order: 'Asparagales',
+  ),
+  TreeItem(
+    title: 'Kale',
+    scientificName: 'Brassica oleracea var. sabellica',
+    subtitle: 'Curly dark-green leafy powerhouse loaded with Vitamins K, A, and C',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Eastern Mediterranean',
+    height: 'Leafy brassica',
+    lifespan: 'Biennial',
+    uses: 'Massaged salads, green smoothies, baked kale chips, soups',
+    nutrition: '49 kcal/100g • Vitamin K (very high), Vitamin C (120 mg), Vitamin A, Calcium, Lutein',
+    benefits: 'Strengthens bones, eyesight, and immunity; binds bile acids to help lower cholesterol; protects against oxidative stress.',
+    sideEffects: 'Tough raw leaves can cause gas or indigestion (massage or steam lightly); high Vitamin K interferes with warfarin; eat cooked in moderation if you have hypothyroidism.',
+    offlineSummary: 'Kale ranks among the highest-scoring nutrient-dense vegetables worldwide, packed with calcium, lutein, and sulforaphane.',
+    family: 'Brassicaceae',
+    genus: 'Brassica',
+    order: 'Brassicales',
+  ),
+  TreeItem(
+    title: 'Lettuce',
+    scientificName: 'Lactuca sativa',
+    subtitle: 'Crisp hydrating salad leaves low in calories and rich in Vitamin K',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Ancient Egypt & Mediterranean',
+    height: 'Leafy rosette',
+    lifespan: 'Annual',
+    uses: 'Fresh salads, wraps, sandwiches, burgers',
+    nutrition: '15 kcal/100g • 95% Water, Vitamin K, Vitamin A (romaine), Folate',
+    benefits: 'Adds refreshing volume to meals for weight loss; hydrates the body; dark romaine leaves support eye and bone health.',
+    sideEffects: 'Because it is eaten raw, unwashed lettuce can carry bacteria (E. coli/dirt) — always rinse leaf-by-leaf in clean water; excess raw greens may bloat sensitive stomachs.',
+    offlineSummary: 'Romaine and dark-leaf lettuce deliver crunchy hydration, folate, and antioxidants with almost zero calories.',
+    family: 'Asteraceae',
+    genus: 'Lactuca',
+    order: 'Asterales',
+  ),
+  TreeItem(
+    title: 'Celery',
+    scientificName: 'Apium graveolens',
+    subtitle: 'Crunchy aromatic stalks rich in electrolytes and anti-inflammatory apigenin',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Mediterranean',
+    height: 'Crisp stalks',
+    lifespan: 'Biennial',
+    uses: 'Salads, soups, stocks, green juices, dips',
+    nutrition: '14 kcal/100g • 95% Water, Vitamin K, Potassium, Folate, Apigenin',
+    benefits: 'Helps reduce bloating and mild water retention; supports healthy blood pressure; ultra-low-calorie crunchy snack.',
+    sideEffects: 'Celery is a recognized food allergen (can cause severe reactions in sensitive individuals); high natural sodium compared to other veggies and high FODMAP mannitol can trigger IBS.',
+    offlineSummary: 'Celery is 95% water with crisp fibrous stalks containing phthalides and apigenin that support vascular relaxation.',
+    family: 'Apiaceae',
+    genus: 'Apium',
+    order: 'Apiales',
+  ),
+  TreeItem(
+    title: 'Lotus Root (Kamal Kakdi)',
+    scientificName: 'Nelumbo nucifera',
+    subtitle: 'Crunchy wheel-patterned aquatic stem rich in Vitamin C and iron',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'India & East Asia',
+    height: 'Aquatic rhizome',
+    lifespan: 'Perennial',
+    uses: 'Nadru yakhni, stir-fries, koftas, crispy chips',
+    nutrition: '74 kcal/100g • Vitamin C (44 mg), Potassium, Copper, Iron, Dietary Fibre',
+    benefits: 'Supports healthy digestion and blood pressure; boosts red blood cell formation and immunity; provides satisfying crunch.',
+    sideEffects: 'ALWAYS wash inside the hollow channels thoroughly and cook well — eating raw aquatic stems risks waterborne parasites; high fibre may cause mild gas if overeaten.',
+    offlineSummary: 'Kamal Kakdi is a prized Indian delicacy harvested from freshwater ponds, packed with crisp dietary fibre, potassium, and copper.',
+    family: 'Nelumbonaceae',
+    genus: 'Nelumbo',
+    order: 'Proteales',
+  ),
+  TreeItem(
+    title: 'Taro Root (Arbi)',
+    scientificName: 'Colocasia esculenta',
+    subtitle: 'Creamy starchy tropical root rich in resistant starch and potassium',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'South & Southeast Asia',
+    height: 'Underground corm',
+    lifespan: 'Perennial',
+    uses: 'Sukhi arbi, dahi arbi, patra (arbi leaves), fries',
+    nutrition: '112 kcal/100g • Resistant Starch, Potassium (591 mg), Vitamin E, Manganese, Fibre',
+    benefits: 'Feeds beneficial gut bacteria and supports steady energy; helps manage blood pressure; gluten-free carb source.',
+    sideEffects: 'NEVER eat raw arbi root or leaves — contains sharp calcium oxalate crystals that cause intense throat/mouth burning and kidney stone risk; always cook thoroughly with a splash of lemon/amchur.',
+    offlineSummary: 'Arbi is a comforting Indian root vegetable packed with gut-friendly resistant starch, manganese, and Vitamin E.',
+    family: 'Araceae',
+    genus: 'Colocasia',
+    order: 'Alismatales',
+  ),
+  TreeItem(
+    title: 'Ridge Gourd (Turai)',
+    scientificName: 'Luffa acutangula',
+    subtitle: 'Soft ribbed green gourd that is light, cooling, and easy to digest',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'India & South Asia',
+    height: 'Climbing vine',
+    lifespan: 'Annual',
+    uses: 'Turai sabzi, dal turai, chutney (peel), light soups',
+    nutrition: '20 kcal/100g • 93% Water, Vitamin C, Vitamin A, Iron, Dietary Fibre',
+    benefits: 'Soothes acidity and constipation; supports weight loss and diabetic meal plans; hydrates the body gently during illness recovery.',
+    sideEffects: 'Like other gourds, taste a tiny slice before cooking — discard if unusually bitter (cucurbitacins); very mild cooling nature may not suit those preferring warming winter foods alone.',
+    offlineSummary: 'Turai is an everyday Indian healing vegetable known for cooling digestion, zero heaviness, and blood-sugar-friendly fibre.',
+    family: 'Cucurbitaceae',
+    genus: 'Luffa',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Pointed Gourd (Parwal)',
+    scientificName: 'Trichosanthes dioica',
+    subtitle: 'Tender green Indian gourd prized in Ayurveda for liver & gut balance',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Eastern India & Bangladesh',
+    height: 'Climbing vine',
+    lifespan: 'Perennial',
+    uses: 'Aloo parwal, stuffed bharwa parwal, parwal mithai, soups',
+    nutrition: '20 kcal/100g • Vitamin C, Vitamin A, Magnesium, Potassium, Fibre',
+    benefits: 'Easy to digest and supports liver health; helps regulate blood sugar and cholesterol; aids gentle weight loss.',
+    sideEffects: 'Mature hard seeds inside older parwal can feel tough on sensitive digestion (scoop out hard seeds); deep-frying stuffed parwal reduces its light health benefit.',
+    offlineSummary: 'Parwal is a light, nutritious summer-monsoon gourd rich in antioxidants, Vitamin C, and blood-purifying compounds.',
+    family: 'Cucurbitaceae',
+    genus: 'Trichosanthes',
+    order: 'Cucurbitales',
+  ),
+  TreeItem(
+    title: 'Chilli Pepper (Hari/Lal Mirch)',
+    scientificName: 'Capsicum frutescens',
+    subtitle: 'Fiery spice vegetable powered by metabolism-boosting capsaicin',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Americas (staple across India)',
+    height: '0.5–1 m plant',
+    lifespan: 'Perennial',
+    uses: 'Curries, tadka, chutneys, pickles, fresh accompaniment',
+    nutrition: '40 kcal/100g • Capsaicin, Vitamin C (143 mg!), Vitamin A, Potassium',
+    benefits: 'Boosts metabolism and endorphin mood lift; clears nasal sinuses; strong antioxidant and antibacterial properties.',
+    sideEffects: 'Excess spicy chillies can trigger acid reflux, stomach burning, gastritis, or haemorrhoid irritation; always wash hands after chopping to avoid burning eyes/skin.',
+    offlineSummary: 'Green and red chillies bring vibrant heat along with capsaicin, Vitamin C, and beta-carotene.',
+    family: 'Solanaceae',
+    genus: 'Capsicum',
+    order: 'Solanales',
+  ),
+  TreeItem(
+    title: 'Brussels Sprouts',
+    scientificName: 'Brassica oleracea var. gemmifera',
+    subtitle: 'Mini cabbage-like buds packed with Vitamin K, C, and alpha-lipoic acid',
+    category: 'vegetable',
+    isMedicinal: false,
+    region: 'Belgium & Northern Europe',
+    height: 'Tall stalk buds',
+    lifespan: 'Biennial',
+    uses: 'Roasted with olive oil, stir-fries, shaved salads',
+    nutrition: '43 kcal/100g • Vitamin K, Vitamin C (85 mg), Folate, ALA Omega-3, Fibre',
+    benefits: 'Supports bone strength, heart protection, and blood sugar stability; rich antioxidants help protect cells.',
+    sideEffects: 'Notorious for causing gas and bloating due to sulphur compounds and raffinose; high Vitamin K interacts with blood thinners like warfarin.',
+    offlineSummary: 'Brussels sprouts are miniature cruciferous powerhouses rich in fibre, Vitamin K, and plant omega-3 (ALA).',
+    family: 'Brassicaceae',
+    genus: 'Brassica',
+    order: 'Brassicales',
   ),
 ];
 
@@ -1122,20 +3190,32 @@ class ScanPrediction {
   final String scientificName;
   final double confidence;
   final String source;
+  final String category;
   final String? family;
   final String? genus;
   final String? order;
   final String? shortInfo;
+  final String? nutrition;
+  final String? benefits;
+  final String? sideEffects;
+  final String? assetImage;
+  final String? localImagePath;
 
   const ScanPrediction({
     required this.commonName,
     required this.scientificName,
     required this.confidence,
     required this.source,
+    this.category = 'tree',
     this.family,
     this.genus,
     this.order,
     this.shortInfo,
+    this.nutrition,
+    this.benefits,
+    this.sideEffects,
+    this.assetImage,
+    this.localImagePath,
   });
 }
 
@@ -1190,7 +3270,25 @@ class OfflinePlantClassifier {
 
       final labelData =
           await rootBundle.loadString('assets/models/plants_labels.txt');
-      _labels = labelData.split('\n').map(_cleanModelLabel).toList();
+      final rawLines = labelData.split(RegExp(r'\r?\n'));
+      if (rawLines.isNotEmpty && rawLines.last.isEmpty) {
+        rawLines.removeLast();
+      }
+      if (rawLines.length == _numClasses + 1 &&
+          (rawLines.first.toLowerCase().contains('name') ||
+              rawLines.first.toLowerCase().startsWith('id,'))) {
+        rawLines.removeAt(0);
+      }
+      _labels = rawLines.map((line) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty) return '';
+        final parts = trimmed.split(',');
+        final clean =
+            parts.length >= 2 && int.tryParse(parts.first.trim()) != null
+                ? parts.sublist(1).join(',')
+                : trimmed;
+        return _cleanModelLabel(clean);
+      }).toList();
 
       _isReady = true;
       _loadError = null;
@@ -1236,7 +3334,11 @@ class OfflinePlantClassifier {
         rgbBytes[idx++] = p.b.toInt().clamp(0, 255);
       }
     }
-    return _runInference(rgbBytes, useSmoothing: false);
+    return _runInference(
+      rgbBytes,
+      useSmoothing: false,
+      localImagePath: file.path,
+    );
   }
 
   Uint8List? _sampleCameraToRgb(
@@ -1347,6 +3449,7 @@ class OfflinePlantClassifier {
   List<ScanPrediction> _runInference(
     Uint8List rgbBytes, {
     required bool useSmoothing,
+    String? localImagePath,
   }) {
     final interpreter = _interpreter;
     if (interpreter == null || _numClasses <= 0) return [];
@@ -1438,11 +3541,18 @@ class OfflinePlantClassifier {
         scientificName: label,
         confidence: (entry.value * 100.0).clamp(0.0, 100.0),
         source: 'Offline AI',
+        category: offlineMatch?.category ?? 'tree',
         family: offlineMatch?.family,
         genus: offlineMatch?.genus,
         order: offlineMatch?.order,
         shortInfo:
             offlineMatch?.subtitle ?? 'Identified on-device without internet',
+        nutrition: offlineMatch?.nutrition,
+        benefits: offlineMatch?.benefits,
+        sideEffects: offlineMatch?.sideEffects,
+        assetImage: offlineMatch?.assetImage ??
+            OfflineTreeDatabase.findAssetImage(label),
+        localImagePath: localImagePath,
       ));
       if (results.length >= 3) break;
     }

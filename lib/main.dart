@@ -1393,7 +1393,7 @@ class _LiveScannerScreenState extends State<LiveScannerScreen>
 
       final controller = CameraController(
         _activeCamera!,
-        ResolutionPreset.medium,
+        ResolutionPreset.high,
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
             ? ImageFormatGroup.yuv420
@@ -1405,7 +1405,12 @@ class _LiveScannerScreenState extends State<LiveScannerScreen>
         await controller.dispose();
         return;
       }
-
+try {
+        await controller.setFocusMode(FocusMode.auto);
+      } catch (_) {}
+      try {
+        await controller.setExposureMode(ExposureMode.auto);
+      } catch (_) {}
       _cameraController = controller;
       setState(() => _cameraReady = true);
       await _startLiveStream();

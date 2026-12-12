@@ -305,7 +305,98 @@ jobs:
               open(manifest, 'w', encoding='utf-8').write(m)
               print('Updated AndroidManifest.xml')
           PY
+      - name: Bundle Offline Tree Photos
+        run: |
+          pip install --quiet pillow requests
+          python3 - << 'EOF'
+          import json, os, re, time, requests
+          from io import BytesIO
+          from PIL import Image
 
+          os.makedirs('assets/images/trees', exist_ok=True)
+          trees = [
+              ("Neem", "Azadirachta indica"),
+              ("Banyan", "Ficus benghalensis"),
+              ("Sacred Fig (Peepal)", "Ficus religiosa"),
+              ("Mango", "Mangifera indica"),
+              ("Teak (Sagwan)", "Tectona grandis"),
+              ("Indian Sandalwood (Chandan)", "Santalum album"),
+              ("Jamun (Black Plum)", "Syzygium cumini"),
+              ("Tamarind (Imli)", "Tamarindus indica"),
+              ("Gulmohar (Flame Tree)", "Delonix regia"),
+              ("Moringa (Drumstick Tree)", "Moringa oleifera"),
+              ("Deodar Cedar", "Cedrus deodara"),
+              ("Giant Sequoia", "Sequoiadendron giganteum"),
+              ("Coast Redwood", "Sequoia sempervirens"),
+              ("African Baobab", "Adansonia digitata"),
+              ("English Oak", "Quercus robur"),
+              ("Japanese Maple", "Acer palmatum"),
+              ("Cherry Blossom (Sakura)", "Prunus serrulata"),
+              ("Coconut Palm", "Cocos nucifera"),
+              ("Ashoka Tree", "Saraca asoca"),
+              ("Sal Tree", "Shorea robusta"),
+              ("Indian Rosewood (Sheesham)", "Dalbergia sissoo"),
+              ("Arjun Tree", "Terminalia arjuna"),
+              ("Amla (Indian Gooseberry)", "Phyllanthus emblica"),
+              ("Bael", "Aegle marmelos"),
+              ("Babool", "Vachellia nilotica"),
+              ("Khejri", "Prosopis cineraria"),
+              ("Jackfruit", "Artocarpus heterophyllus"),
+              ("Guava", "Psidium guajava"),
+              ("Eucalyptus", "Eucalyptus globulus"),
+              ("Scots Pine", "Pinus sylvestris"),
+              ("Silver Birch", "Betula pendula"),
+              ("Weeping Willow", "Salix babylonica"),
+              ("Olive Tree", "Olea europaea"),
+              ("Apple Tree", "Malus domestica"),
+              ("Walnut Tree", "Juglans regia"),
+              ("Rubber Tree", "Hevea brasiliensis"),
+              ("Cashew Tree", "Anacardium occidentale"),
+              ("Mahogany", "Swietenia mahagoni"),
+              ("Jacaranda", "Jacaranda mimosifolia"),
+              ("Bamboo", "Bambusa vulgaris"),
+          ]
+
+          headers = {'User-Agent': 'WorldTreesBuilder/2.3 (Offline Asset Bundler)'}
+          manifest = {}
+
+          for common, sci in trees:
+              slug = re.sub(r'[^a-z0-9]+', '_', sci.lower()).strip('_')
+              rel_path = f'assets/images/trees/{slug}.jpg'
+              try:
+                  r = requests.get(
+                      'https://en.wikipedia.org/w/api.php',
+                      params={
+                          'action': 'query', 'format': 'json', 'redirects': '1',
+                          'prop': 'pageimages', 'piprop': 'thumbnail',
+                          'pithumbsize': '360', 'titles': sci
+                      },
+                      headers=headers, timeout=15
+                  )
+                  pages = r.json().get('query', {}).get('pages', {})
+                  thumb = None
+                  for p in pages.values():
+                      thumb = p.get('thumbnail', {}).get('source')
+                      if thumb:
+                          break
+                  if not thumb:
+                      continue
+                  img_resp = requests.get(thumb, headers=headers, timeout=15)
+                  if img_resp.status_code != 200:
+                      continue
+                  im = Image.open(BytesIO(img_resp.content)).convert('RGB')
+                  im.thumbnail((320, 320))
+                  im.save(rel_path, 'JPEG', quality=72, optimize=True)
+                  manifest[sci.lower()] = rel_path
+                  manifest[common.lower()] = rel_path
+                  time.sleep(0.15)
+              except Exception as e:
+                  print(f'Skipped {sci}: {e}')
+
+          with open('assets/images/trees/manifest.json', 'w', encoding='utf-8') as f:
+              json.dump(manifest, f)
+          print('Bundled offline tree photos:', len(set(manifest.values())))
+          EOF
       - name: Install dependencies
         run: flutter pub get
 

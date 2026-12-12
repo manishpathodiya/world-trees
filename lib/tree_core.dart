@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
 const Map<String, String> kWikiHeaders = {
-  'User-Agent': 'WorldTreesApp/2.1 (Mobile Tree Encyclopedia)',
+  'User-Agent': 'WorldTreesApp/2.2 (Mobile Tree Encyclopedia)',
   'Accept': 'application/json',
 };
 
@@ -1145,13 +1145,21 @@ class OfflinePlantClassifier {
   int _inputSize = 224;
   bool _isFloatInput = false;
   bool _isFloatOutput = false;
+  double _outScale = 1.0 / 255.0;
+  int _outZeroPoint = 0;
   int _numClasses = 0;
   bool _isReady = false;
   String? _loadError;
 
+  final List<Map<int, double>> _recentFrames = [];
+
   bool get isReady => _isReady;
   String? get loadError => _loadError;
   int get labelCount => _labels.length;
+
+  void resetSmoothing() {
+    _recentFrames.clear();
+  }
 
   Future<void> initialize() async {
     if (_isReady) return;
@@ -1168,6 +1176,17 @@ class OfflinePlantClassifier {
       _isFloatInput = inTensor.type.toString().toLowerCase().contains('float');
       _isFloatOutput = outTensor.type.toString().toLowerCase().contains('float');
       _numClasses = outTensor.shape.last;
+
+      try {
+        final qParams = outTensor.params;
+        if (qParams.scale > 0) {
+          _outScale = qParams.scale;
+          _outZeroPoint = qParams.zeroPoint;
+        }
+      } catch (_) {
+        _outScale = 1.0 / 255.0;
+        _outZeroPoint = 0;
+      }
 
       final labelData =
           await rootBundle.loadString('assets/models/plants_labels.txt');
@@ -1188,7 +1207,7 @@ class OfflinePlantClassifier {
     if (!_isReady || _interpreter == null) return [];
     final rgbBytes = _sampleCameraToRgb(image, _inputSize, sensorOrientation);
     if (rgbBytes == null) return [];
-    return _runInference(rgbBytes);
+    return _runInference(rgbBytes, useSmoothing: true);
   }
 
   Future<List<ScanPrediction>> classifyImageFile(File file) async {
@@ -1201,7 +1220,11 @@ class OfflinePlantClassifier {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return [];
     final oriented = img.bakeOrientation(decoded);
-    final resized = img.copyResizeCropSquare(oriented, size: _inputSize);
+    final resized = img.copyResizeCropSquare(
+      oriented,
+      size: _inputSize,
+      interpolation: img.Interpolation.linear,
+    );
 
     final rgbBytes = Uint8List(_inputSize * _inputSize * 3);
     int idx = 0;
@@ -1213,7 +1236,7 @@ class OfflinePlantClassifier {
         rgbBytes[idx++] = p.b.toInt().clamp(0, 255);
       }
     }
-    return _runInference(rgbBytes);
+    return _runInference(rgbBytes, useSmoothing: false);
   }
 
   Uint8List? _sampleCameraToRgb(
@@ -1237,11 +1260,16 @@ class OfflinePlantClassifier {
     final yPlane = image.planes[0];
     final yBytes = yPlane.bytes;
     final yRowStride = yPlane.bytesPerRow;
+    final yPixelStride = yPlane.bytesPerPixel ?? 1;
 
-    final uBytes = isYuv3 ? image.planes[1].bytes : null;
-    final vBytes = isYuv3 ? image.planes[2].bytes : null;
-    final uvRowStride = isYuv3 ? image.planes[1].bytesPerRow : 0;
-    final uvPixelStride = isYuv3 ? (image.planes[1].bytesPerPixel ?? 1) : 1;
+    final uPlane = isYuv3 ? image.planes[1] : null;
+    final vPlane = isYuv3 ? image.planes[2] : null;
+    final uBytes = uPlane?.bytes;
+    final vBytes = vPlane?.bytes;
+    final uRowStride = uPlane?.bytesPerRow ?? 0;
+    final vRowStride = vPlane?.bytesPerRow ?? 0;
+    final uPixelStride = uPlane?.bytesPerPixel ?? 1;
+    final vPixelStride = vPlane?.bytesPerPixel ?? 1;
 
     int outIdx = 0;
     for (int dy = 0; dy < dstSize; dy++) {
@@ -1274,14 +1302,15 @@ class OfflinePlantClassifier {
         int b = 0;
 
         if (isYuv3 && uBytes != null && vBytes != null) {
-          final yIdx = sy * yRowStride + sx;
-          final uvIdx = (sy >> 1) * uvRowStride + (sx >> 1) * uvPixelStride;
+          final yIdx = sy * yRowStride + sx * yPixelStride;
+          final uIdx = (sy >> 1) * uRowStride + (sx >> 1) * uPixelStride;
+          final vIdx = (sy >> 1) * vRowStride + (sx >> 1) * vPixelStride;
           if (yIdx < yBytes.length &&
-              uvIdx < uBytes.length &&
-              uvIdx < vBytes.length) {
+              uIdx < uBytes.length &&
+              vIdx < vBytes.length) {
             final yp = yBytes[yIdx];
-            final up = uBytes[uvIdx] - 128;
-            final vp = vBytes[uvIdx] - 128;
+            final up = uBytes[uIdx] - 128;
+            final vp = vBytes[vIdx] - 128;
             r = (yp + ((1436 * vp) >> 10)).clamp(0, 255);
             g = (yp - ((352 * up + 731 * vp) >> 10)).clamp(0, 255);
             b = (yp + ((1814 * up) >> 10)).clamp(0, 255);
@@ -1315,7 +1344,10 @@ class OfflinePlantClassifier {
     return out;
   }
 
-  List<ScanPrediction> _runInference(Uint8List rgbBytes) {
+  List<ScanPrediction> _runInference(
+    Uint8List rgbBytes, {
+    required bool useSmoothing,
+  }) {
     final interpreter = _interpreter;
     if (interpreter == null || _numClasses <= 0) return [];
 
@@ -1323,7 +1355,7 @@ class OfflinePlantClassifier {
     if (_isFloatInput) {
       final f = Float32List(rgbBytes.length);
       for (int i = 0; i < rgbBytes.length; i++) {
-        f[i] = rgbBytes[i].toDouble();
+        f[i] = (rgbBytes[i] - 127.5) / 127.5;
       }
       inputObj = f.reshape([1, _inputSize, _inputSize, 3]);
     } else {
@@ -1336,21 +1368,23 @@ class OfflinePlantClassifier {
       interpreter.run(inputObj, out);
       final row = out[0];
       for (int i = 0; i < _numClasses; i++) {
-        scores[i] = row[i];
+        scores[i] = row[i].clamp(0.0, 1.0);
       }
     } else {
       final out = List.generate(1, (_) => List<int>.filled(_numClasses, 0));
       interpreter.run(inputObj, out);
       final row = out[0];
       for (int i = 0; i < _numClasses; i++) {
-        scores[i] = row[i] / 255.0;
+        final dequant = (row[i] - _outZeroPoint) * _outScale;
+        scores[i] = dequant.clamp(0.0, 1.0);
       }
     }
 
+    final frameTop = <int, double>{};
     final topIndices = <int>[];
     for (int i = 0; i < _numClasses; i++) {
       final s = scores[i];
-      if (s < 0.06) continue;
+      if (s < 0.05) continue;
       if (topIndices.length < 5) {
         topIndices.add(i);
         topIndices.sort((a, b) => scores[b].compareTo(scores[a]));
@@ -1359,27 +1393,56 @@ class OfflinePlantClassifier {
         topIndices.sort((a, b) => scores[b].compareTo(scores[a]));
       }
     }
+    for (final idx in topIndices) {
+      frameTop[idx] = scores[idx];
+    }
+
+    Map<int, double> finalScores;
+    if (useSmoothing) {
+      _recentFrames.add(frameTop);
+      if (_recentFrames.length > 3) {
+        _recentFrames.removeAt(0);
+      }
+      final summed = <int, double>{};
+      for (final f in _recentFrames) {
+        f.forEach((k, v) {
+          summed[k] = (summed[k] ?? 0.0) + v;
+        });
+      }
+      final denom = _recentFrames.length.toDouble();
+      finalScores = summed.map((k, v) => MapEntry(k, v / denom));
+    } else {
+      finalScores = frameTop;
+    }
+
+    final sorted = finalScores.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
 
     final results = <ScanPrediction>[];
-    for (final idx in topIndices) {
+    for (final entry in sorted) {
+      if (entry.value < 0.22) continue;
+      final idx = entry.key;
       if (idx >= _labels.length) continue;
       final label = _labels[idx];
+      final low = label.toLowerCase();
       if (label.isEmpty ||
-          label.toLowerCase() == 'background' ||
-          label.toLowerCase() == 'none') {
+          low == 'background' ||
+          low == 'none' ||
+          low == 'id' ||
+          low == 'name') {
         continue;
       }
       final offlineMatch = OfflineTreeDatabase.findExact(label);
       results.add(ScanPrediction(
         commonName: offlineMatch?.title ?? label,
         scientificName: label,
-        confidence: (scores[idx] * 100.0).clamp(0.0, 100.0),
+        confidence: (entry.value * 100.0).clamp(0.0, 100.0),
         source: 'Offline AI',
         family: offlineMatch?.family,
         genus: offlineMatch?.genus,
         order: offlineMatch?.order,
-        shortInfo: offlineMatch?.subtitle ??
-            'Identified on-device without internet',
+        shortInfo:
+            offlineMatch?.subtitle ?? 'Identified on-device without internet',
       ));
       if (results.length >= 3) break;
     }
@@ -1387,6 +1450,7 @@ class OfflinePlantClassifier {
   }
 
   void dispose() {
+    _recentFrames.clear();
     _interpreter?.close();
     _interpreter = null;
     _isReady = false;

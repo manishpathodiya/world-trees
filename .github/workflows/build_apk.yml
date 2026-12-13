@@ -292,7 +292,7 @@ jobs:
               print('Updated build.gradle')
 
           manifest = 'android/app/src/main/AndroidManifest.xml'
-          m = open(manifest, 'r', encoding='utf-8').read()import re; q = chr(34); m = re.sub('android:label=' + q + '[^' + q + ']*' + q, 'android:label=' + q + 'Botana' + q, m)
+          m = open(manifest, 'r', encoding='utf-8').read(); import re; q = chr(34); m = re.sub('android:label=' + q + '[^' + q + ']*' + q, 'android:label=' + q + 'Botana' + q, m)
           perms = ''
           if 'android.permission.INTERNET' not in m:
               perms += '    <uses-permission android:name="android.permission.INTERNET"/>\n'
